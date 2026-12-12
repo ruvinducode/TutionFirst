@@ -20,7 +20,6 @@ import type {
   PortalLoginTarget,
 } from '../types/institute';
 import { COURSE_MODES, COURSE_SUBJECTS } from '../types/institute';
-import { LeftSidebar, type SidebarActionItem, type SidebarNavItem } from './LeftSidebar';
 import { ResilientImage } from './ResilientImage';
 
 interface GuestWebsiteProps {
@@ -98,73 +97,14 @@ export function GuestWebsite({
     [selectedDay],
   );
 
-  const navItems: SidebarNavItem[] = [
-    {
-      id: 'overview',
-      label: 'Institute Overview',
-      icon: 'bi-house-door',
-      href: '#overview',
-      onClick: () => setActiveSection('overview'),
-    },
-    {
-      id: 'courses',
-      label: 'Course Catalog',
-      icon: 'bi-journal-bookmark',
-      count: displayedCourses.length,
-      href: '#courses',
-      onClick: () => setActiveSection('courses'),
-    },
-    {
-      id: 'timetable',
-      label: 'Weekly Timetable',
-      icon: 'bi-calendar3-week',
-      href: '#timetable',
-      onClick: () => setActiveSection('timetable'),
-    },
-    {
-      id: 'results',
-      label: 'Academic Results',
-      icon: 'bi-trophy',
-      href: '#results',
-      onClick: () => setActiveSection('results'),
-    },
-    {
-      id: 'faculty',
-      label: 'Senior Faculty',
-      icon: 'bi-person-workspace',
-      href: '#faculty',
-      onClick: () => setActiveSection('faculty'),
-    },
-    {
-      id: 'campus',
-      label: 'Campus & Labs',
-      icon: 'bi-buildings',
-      href: '#campus',
-      onClick: () => setActiveSection('campus'),
-    },
-    {
-      id: 'admissions',
-      label: 'Admissions & Fees',
-      icon: 'bi-envelope-paper',
-      href: '#admissions',
-      onClick: () => setActiveSection('admissions'),
-    },
-  ];
-
-  const portalLinks: SidebarActionItem[] = [
-    {
-      id: 'student-portal',
-      label: user ? 'Open Student Portal' : 'Student Portal Login',
-      icon: 'bi-person-badge',
-      tone: 'primary',
-      onClick: () => (user ? onOpenStudentPortal() : onOpenLogin('student')),
-    },
-    {
-      id: 'admin-portal',
-      label: isAdmin ? 'Open Admin Portal' : 'Admin Portal Login',
-      icon: 'bi-shield-lock',
-      onClick: () => (isAdmin ? onOpenAdminPortal() : onOpenLogin('admin')),
-    },
+  const topNavItems: { id: string; label: string; icon: string; href: string }[] = [
+    { id: 'overview', label: 'Overview', icon: 'bi-house-door', href: '#overview' },
+    { id: 'courses', label: 'Courses', icon: 'bi-journal-bookmark', href: '#courses' },
+    { id: 'timetable', label: 'Timetable', icon: 'bi-calendar3-week', href: '#timetable' },
+    { id: 'results', label: 'Results', icon: 'bi-trophy', href: '#results' },
+    { id: 'faculty', label: 'Faculty', icon: 'bi-person-workspace', href: '#faculty' },
+    { id: 'campus', label: 'Campus', icon: 'bi-buildings', href: '#campus' },
+    { id: 'admissions', label: 'Admissions', icon: 'bi-envelope-paper', href: '#admissions' },
   ];
 
   const handleEnrollClick = (courseId: string) => {
@@ -243,84 +183,146 @@ export function GuestWebsite({
     : null;
 
   return (
-    <div className="min-h-screen bg-[#F6F8FB] text-slate-900 flex">
-      {/* Unified Left Menu Bar */}
-      <LeftSidebar
-        portalLabel="Official Guest Portal"
-        theme="dark"
-        activeId={activeSection}
-        navItems={navItems}
-        portalLinks={portalLinks}
-        userCard={
-          user
-            ? {
-                name: user.displayName || 'Verified Member',
-                subtitle: user.email || '',
-                meta: isAdmin ? 'Administrator Access' : 'Student Account',
-              }
-            : {
-                name: 'Term 1 Admissions Open',
-                subtitle: 'Mon–Sat · 08:30–20:00',
-                meta: 'Central Campus & Live Online',
-              }
-        }
-        mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
-        onBrandClick={() => {
-          setActiveSection('overview');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-      />
-
-      {/* Right Main Column */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Clean Contextual Top Bar */}
-        <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-6">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open navigation menu"
-              className="lg:hidden p-2 -ml-1 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg cursor-pointer"
-            >
-              <i className="bi bi-list text-xl" aria-hidden="true" />
-            </button>
-            <span className="font-display font-bold text-slate-900 lg:hidden whitespace-nowrap">
+    <div className="min-h-screen bg-[#F6F8FB] text-slate-900 flex flex-col">
+      {/* Top Navigation Bar (Guest Website Only) */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          {/* Brand */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveSection('overview');
+              setMobileMenuOpen(false);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="flex items-center gap-2.5 text-left shrink-0 cursor-pointer"
+          >
+            <span className="w-8 h-8 rounded-lg bg-blue-700 text-white flex items-center justify-center shrink-0">
+              <i className="bi bi-mortarboard-fill text-base" aria-hidden="true" />
+            </span>
+            <span className="font-display text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
               TutionFirst
             </span>
-            <div className="hidden lg:flex items-center gap-2 text-xs text-slate-500">
-              <i className="bi bi-geo-alt text-blue-700" aria-hidden="true" />
-              <span>420 Academic Crescent, Science Quarter</span>
-              <span aria-hidden="true">·</span>
-              <span>Admissions Desk: +1 (555) 240-1980</span>
-            </div>
-          </div>
+          </button>
 
-          <div className="flex items-center gap-3 shrink-0">
+          {/* Horizontal Section Menu Items */}
+          <nav
+            aria-label="Primary website navigation"
+            className="hidden lg:flex items-center gap-1"
+          >
+            {topNavItems.map((item) => {
+              const isActive = activeSection === item.id;
+              return (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  onClick={() => setActiveSection(item.id)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                    isActive
+                      ? 'bg-blue-50 text-blue-700 font-semibold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  }`}
+                >
+                  <i
+                    className={`bi ${item.icon} text-[13px] ${
+                      isActive ? 'text-blue-700' : 'text-slate-400'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>{item.label}</span>
+                </a>
+              );
+            })}
+          </nav>
+
+          {/* Right Portal Actions + Mobile Menu Button */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => (isAdmin ? onOpenAdminPortal() : onOpenLogin('admin'))}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <i className="bi bi-shield-lock text-blue-700" aria-hidden="true" />
+              <span>Admin</span>
+            </button>
             <button
               type="button"
               onClick={() => (user ? onOpenStudentPortal() : onOpenLogin('student'))}
-              className="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <i className="bi bi-credit-card-2-front text-sm text-blue-700" aria-hidden="true" />
-              <span>Online Fee Payment</span>
+              <i className="bi bi-person-badge" aria-hidden="true" />
+              <span>{user ? 'Student Portal' : 'Portal Login'}</span>
             </button>
             <button
               type="button"
-              onClick={() =>
-                user
-                  ? isAdmin
-                    ? onOpenAdminPortal()
-                    : onOpenStudentPortal()
-                  : onOpenLogin('student')
-              }
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              className="lg:hidden p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg cursor-pointer"
             >
-              <i className="bi bi-box-arrow-in-right text-sm" aria-hidden="true" />
-              <span>{user ? (isAdmin ? 'Admin Portal' : 'Student Portal') : 'Portal Login'}</span>
+              <i
+                className={`bi ${mobileMenuOpen ? 'bi-x-lg' : 'bi-list'} text-lg`}
+                aria-hidden="true"
+              />
             </button>
           </div>
-        </header>
+        </div>
+
+        {/* Mobile Top Dropdown Menu */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3">
+            <nav aria-label="Mobile website navigation" className="grid grid-cols-2 gap-1.5">
+              {topNavItems.map((item) => {
+                const isActive = activeSection === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={item.href}
+                    onClick={() => {
+                      setActiveSection(item.id);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`flex items-center gap-2 px-3 py-2.5 text-xs font-medium rounded-lg ${
+                      isActive
+                        ? 'bg-blue-50 text-blue-700 font-semibold'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <i className={`bi ${item.icon} text-sm`} aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </a>
+                );
+              })}
+            </nav>
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (user) onOpenStudentPortal();
+                  else onOpenLogin('student');
+                }}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+              >
+                <i className="bi bi-person-badge" aria-hidden="true" />
+                <span>{user ? 'Open Student Portal' : 'Student Portal Login'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (isAdmin) onOpenAdminPortal();
+                  else onOpenLogin('admin');
+                }}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+              >
+                <i className="bi bi-shield-lock" aria-hidden="true" />
+                <span>{isAdmin ? 'Open Admin Portal' : 'Admin Portal Login'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </header>
 
         <main id="overview" className="flex-1">
           {/* Hero Section with Deep Architectural Canvas */}
@@ -1214,7 +1216,6 @@ export function GuestWebsite({
             </div>
           </div>
         </footer>
-      </div>
 
       {/* Course Syllabus & Fee Breakdown Modal */}
       {selectedCourseModal && modalSyllabus && (
