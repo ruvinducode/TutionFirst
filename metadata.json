@@ -1,0 +1,6 @@
+{
+  "name": "TutionFirst",
+  "description": "Official TutionFirst tuition institute web platform featuring course listings, online fee payment, a student portal, and an admin portal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
