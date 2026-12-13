@@ -5,10 +5,11 @@ import {
   DEFAULT_ANNOUNCEMENTS,
   DEFAULT_CATALOG_COURSES,
   FACULTY_PROFILES,
+  formatLkr,
+  getSubjectIcon,
+  getSubjectSyllabus,
   STUDENT_TESTIMONIALS,
-  SUBJECT_ICON_MAP,
   SUBJECT_OUTCOMES_DATA,
-  SUBJECT_SYLLABUS_MAP,
   WEEKLY_TIMETABLE_SLOTS,
 } from '../data/catalogDefaults';
 import { submitAdmissionInquiry } from '../lib/instituteService';
@@ -58,7 +59,7 @@ export function GuestWebsite({
   const [fullName, setFullName] = useState(user?.displayName || '');
   const [email, setEmail] = useState(user?.email || '');
   const [phone, setPhone] = useState('');
-  const [interestedSubject, setInterestedSubject] = useState<string>('Mathematics');
+  const [interestedSubject, setInterestedSubject] = useState<string>('Combined Maths');
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [inquiryFeedback, setInquiryFeedback] = useState<{
@@ -99,10 +100,10 @@ export function GuestWebsite({
 
   const topNavItems: { id: string; label: string; icon: string; href: string }[] = [
     { id: 'overview', label: 'Overview', icon: 'bi-house-door', href: '#overview' },
-    { id: 'courses', label: 'Courses', icon: 'bi-journal-bookmark', href: '#courses' },
+    { id: 'courses', label: 'A/L & O/L Classes', icon: 'bi-journal-bookmark', href: '#courses' },
     { id: 'timetable', label: 'Timetable', icon: 'bi-calendar3-week', href: '#timetable' },
     { id: 'results', label: 'Results', icon: 'bi-trophy', href: '#results' },
-    { id: 'faculty', label: 'Faculty', icon: 'bi-person-workspace', href: '#faculty' },
+    { id: 'faculty', label: 'Teachers', icon: 'bi-person-workspace', href: '#faculty' },
     { id: 'campus', label: 'Campus', icon: 'bi-buildings', href: '#campus' },
     { id: 'admissions', label: 'Admissions', icon: 'bi-envelope-paper', href: '#admissions' },
   ];
@@ -179,7 +180,7 @@ export function GuestWebsite({
   };
 
   const modalSyllabus = selectedCourseModal
-    ? SUBJECT_SYLLABUS_MAP[selectedCourseModal.subject]
+    ? getSubjectSyllabus(selectedCourseModal.subject)
     : null;
 
   return (
@@ -333,16 +334,16 @@ export function GuestWebsite({
                   <div>
                     <p className="inline-flex items-center gap-2 text-xs font-semibold text-amber-300 mb-4">
                       <i className="bi bi-award-fill text-sm" aria-hidden="true" />
-                      <span>TutionFirst Academic Institute · 2026–27 Term Admissions</span>
+                      <span>TutionFirst Sri Lanka · 2026 / 2027 G.C.E. A/L &amp; O/L Admissions</span>
                     </p>
                     <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-white leading-[1.1] text-balance mb-5">
-                      Small-cohort academic tuition engineered for top exam bands.
+                      G.C.E. A/L &amp; O/L tuition built for Island Ranks and 9 As.
                     </h1>
                     <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl mb-8">
-                      Structured weekly lectures, practical laboratory studios, and examiner-led
-                      past paper clinics across Mathematics, Sciences, Computer Science, and
-                      Economics—complete with a digital Student Portal and instant online fee
-                      settlement.
+                      Structured NIE-syllabus theory classes, weekly timed Paper Classes, and past
+                      paper discussions across Combined Maths, Physics, Chemistry, Biology, ICT,
+                      Accounting, and O/L subjects—with hall &amp; live Zoom access and online fee
+                      cards.
                     </p>
                   </div>
 
@@ -354,7 +355,7 @@ export function GuestWebsite({
                         className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors whitespace-nowrap shrink-0"
                       >
                         <i className="bi bi-journal-bookmark-fill text-sm" aria-hidden="true" />
-                        <span>Explore Courses &amp; Syllabi</span>
+                        <span>Explore A/L &amp; O/L Classes</span>
                       </a>
                       <button
                         type="button"
@@ -377,15 +378,15 @@ export function GuestWebsite({
                     <div className="pt-5 border-t border-slate-800 grid grid-cols-3 gap-4 text-xs text-slate-300">
                       <div className="flex items-center gap-2">
                         <i className="bi bi-check2-circle text-emerald-400 text-sm shrink-0" aria-hidden="true" />
-                        <span>A-Level &amp; IB HL</span>
+                        <span>G.C.E. A/L &amp; O/L</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <i className="bi bi-laptop text-blue-400 text-sm shrink-0" aria-hidden="true" />
-                        <span>Campus &amp; Live Online</span>
+                        <span>Hall &amp; Live Zoom</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <i className="bi bi-receipt-cutoff text-amber-300 text-sm shrink-0" aria-hidden="true" />
-                        <span>Instant Fee Receipts</span>
+                        <span>Online Fee Receipts</span>
                       </div>
                     </div>
                   </div>
@@ -395,15 +396,15 @@ export function GuestWebsite({
                   <div className="relative h-72 sm:h-96 lg:h-full min-h-[340px] rounded-xl overflow-hidden border border-slate-700 bg-slate-900">
                     <ResilientImage
                       imageKey="campus"
-                      title="TutionFirst Academic Campus"
+                      title="TutionFirst Nugegoda Main Hall"
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-transparent p-6">
                       <p className="text-xs font-medium text-amber-300 mb-1">
-                        Central Seminar Hall · Wing A
+                        Nugegoda Main Hall · Colombo &amp; Islandwide Online
                       </p>
                       <p className="text-sm font-semibold text-white">
-                        Interactive 24-seat tutorials with examiner-marked weekly problem sets
+                        Focused A/L &amp; O/L group classes with weekly marking-scheme paper clinics
                       </p>
                     </div>
                   </div>
@@ -417,25 +418,25 @@ export function GuestWebsite({
                   <div>
                     <p className="font-mono text-2xl font-bold text-white tabular-nums">94.2%</p>
                     <p className="text-xs text-slate-300 mt-0.5">
-                      A / A* distinction rate across 2025–26 cohorts
+                      A &amp; B pass rate across 2025 G.C.E. A/L &amp; O/L batches
                     </p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
                   <i className="bi bi-people-fill text-blue-400 text-xl mt-0.5 shrink-0" aria-hidden="true" />
                   <div>
-                    <p className="font-mono text-2xl font-bold text-white tabular-nums">1,480</p>
+                    <p className="font-mono text-2xl font-bold text-white tabular-nums">2,150+</p>
                     <p className="text-xs text-slate-300 mt-0.5">
-                      Active learners across campus &amp; online tracks
+                      Active A/L &amp; O/L students across hall &amp; islandwide Zoom
                     </p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
                   <i className="bi bi-person-lines-fill text-emerald-400 text-xl mt-0.5 shrink-0" aria-hidden="true" />
                   <div>
-                    <p className="font-mono text-2xl font-bold text-white tabular-nums">24 max</p>
+                    <p className="font-mono text-2xl font-bold text-white tabular-nums">205+</p>
                     <p className="text-xs text-slate-300 mt-0.5">
-                      Capped seats per lab and seminar tutorial
+                      Engineering &amp; Medical Faculty selections last year
                     </p>
                   </div>
                 </div>
@@ -444,7 +445,7 @@ export function GuestWebsite({
                   <div>
                     <p className="font-mono text-2xl font-bold text-white tabular-nums">100%</p>
                     <p className="text-xs text-slate-300 mt-0.5">
-                      Verified digital fee receipts &amp; attendance logs
+                      Verified digital fee receipts &amp; daily attendance logs
                     </p>
                   </div>
                 </div>
@@ -458,10 +459,10 @@ export function GuestWebsite({
               <div>
                 <p className="text-xs font-semibold text-blue-700 mb-2 flex items-center gap-1.5">
                   <i className="bi bi-journal-bookmark-fill" aria-hidden="true" />
-                  <span>01. Academic Course Catalog</span>
+                  <span>01. Sri Lanka G.C.E. A/L &amp; O/L Class Catalog</span>
                 </p>
                 <h2 className="font-display text-3xl font-bold tracking-tight text-slate-900 text-balance">
-                  Detailed subject cohorts, syllabi &amp; monthly tuition fees
+                  A/L &amp; O/L subject classes, NIE syllabi &amp; monthly fees
                 </h2>
               </div>
 
@@ -475,7 +476,7 @@ export function GuestWebsite({
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search subject, code, tutor..."
+                    placeholder="Search A/L, O/L subject or teacher..."
                     aria-label="Search courses"
                     className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-700"
                   />
@@ -513,7 +514,7 @@ export function GuestWebsite({
                     }`}
                   >
                     {subject !== 'All' && (
-                      <i className={`bi ${SUBJECT_ICON_MAP[subject]} text-xs`} aria-hidden="true" />
+                      <i className={`bi ${getSubjectIcon(subject)} text-xs`} aria-hidden="true" />
                     )}
                     <span>{subject === 'All' ? 'All Subjects' : subject}</span>
                   </button>
@@ -541,10 +542,10 @@ export function GuestWebsite({
               <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
                 <i className="bi bi-funnel text-3xl text-slate-300 mb-3 block" aria-hidden="true" />
                 <p className="text-base font-semibold text-slate-900 mb-1">
-                  No courses match your current filter
+                  No classes match your current filter
                 </p>
                 <p className="text-sm text-slate-600 mb-5">
-                  Reset the filters to browse all active TutionFirst cohorts.
+                  Reset the filters to browse all active G.C.E. A/L &amp; O/L classes.
                 </p>
                 <button
                   type="button"
@@ -566,7 +567,7 @@ export function GuestWebsite({
                     100,
                     Math.round((course.seatsEnrolled / Math.max(1, course.seatsTotal)) * 100),
                   );
-                  const syllabus = SUBJECT_SYLLABUS_MAP[course.subject];
+                  const syllabus = getSubjectSyllabus(course.subject);
                   return (
                     <article
                       key={course.id}
@@ -585,14 +586,14 @@ export function GuestWebsite({
                           {/* Clean unboxed metadata */}
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 mb-2">
                             <i
-                              className={`bi ${SUBJECT_ICON_MAP[course.subject]} text-blue-700`}
+                              className={`bi ${getSubjectIcon(course.subject)} text-blue-700`}
                               aria-hidden="true"
                             />
                             <span className="font-mono font-semibold text-slate-800">
                               {course.code}
                             </span>
                             <span aria-hidden="true">·</span>
-                            <span>{course.subject}</span>
+                            <span>{course.gradeLevel}</span>
                             <span aria-hidden="true">·</span>
                             <span>{course.mode}</span>
                           </div>
@@ -609,7 +610,7 @@ export function GuestWebsite({
                             <div className="flex items-center justify-between gap-3">
                               <dt className="text-slate-500 flex items-center gap-1.5">
                                 <i className="bi bi-person-workspace text-slate-400" aria-hidden="true" />
-                                <span>Instructor</span>
+                                <span>Teacher</span>
                               </dt>
                               <dd className="font-medium text-slate-900 text-right">
                                 {course.instructorName}
@@ -639,7 +640,7 @@ export function GuestWebsite({
                               <span>
                                 {seatsOpen > 0
                                   ? `${seatsOpen} of ${course.seatsTotal} seats remaining`
-                                  : 'Cohort full (Waitlist)'}
+                                  : 'Class full (Waitlist)'}
                               </span>
                               <span className="font-mono font-medium text-slate-700">
                                 {fillPercent}% filled
@@ -660,7 +661,7 @@ export function GuestWebsite({
                       <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
                         <div>
                           <p className="font-mono text-lg font-bold text-slate-900 tabular-nums">
-                            ${course.monthlyFee}
+                            {formatLkr(course.monthlyFee)}
                             <span className="font-sans text-xs font-normal text-slate-500">
                               {' '}
                               / month
@@ -730,7 +731,7 @@ export function GuestWebsite({
                   <span className="font-semibold text-slate-800">
                     {activeDaySlot.day} Schedule ({activeDaySlot.sessions.length} sessions)
                   </span>
-                  <span>All times local campus time (GMT+5:30 / EST stream sync)</span>
+                  <span>All times Sri Lanka Standard Time (SLST · GMT+5:30)</span>
                 </div>
                 {activeDaySlot.sessions.map((sess) => (
                   <div
@@ -739,7 +740,7 @@ export function GuestWebsite({
                   >
                     <div className="flex items-start gap-4">
                       <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
-                        <i className={`bi ${SUBJECT_ICON_MAP[sess.subject]} text-lg`} aria-hidden="true" />
+                        <i className={`bi ${getSubjectIcon(sess.subject)} text-lg`} aria-hidden="true" />
                       </div>
                       <div>
                         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-0.5">
@@ -792,16 +793,16 @@ export function GuestWebsite({
                 <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
                   <div className="flex items-center justify-between text-xs text-slate-500 pb-2 border-b border-slate-100">
                     <span className="font-semibold text-slate-800">
-                      2025–26 A / A* Distinction Rate by Department
+                      2025 G.C.E. A/L &amp; O/L A / B Pass Rate by Subject
                     </span>
-                    <span className="font-mono">n = 1,480 graded scripts</span>
+                    <span className="font-mono">n = 2,150+ candidates</span>
                   </div>
                   {SUBJECT_OUTCOMES_DATA.map((row) => (
                     <div key={row.subject}>
                       <div className="flex items-center justify-between text-xs mb-1.5">
                         <span className="font-medium text-slate-800 flex items-center gap-2">
                           <i
-                            className={`bi ${SUBJECT_ICON_MAP[row.subject as CourseSubject]} text-blue-700`}
+                            className={`bi ${getSubjectIcon(row.subject)} text-blue-700`}
                             aria-hidden="true"
                           />
                           <span>{row.subject}</span>
@@ -854,7 +855,7 @@ export function GuestWebsite({
                       <i className="bi bi-megaphone-fill text-amber-400 text-sm" aria-hidden="true" />
                       <span>Official Institute Notices</span>
                     </h3>
-                    <span className="text-xs text-slate-400">Registrar Desk</span>
+                    <span className="text-xs text-slate-400">Academic Office</span>
                   </div>
 
                   <div className="divide-y divide-slate-200 p-6">
@@ -878,21 +879,21 @@ export function GuestWebsite({
             </div>
           </section>
 
-          {/* 04. Senior Faculty & 05. Campus Facilities */}
+          {/* 04. Teaching Panel & 05. Campus Facilities */}
           <section id="faculty" className="bg-white border-t border-slate-200">
             <div className="max-w-6xl mx-auto px-6 py-16 space-y-16">
               <div>
                 <div className="max-w-2xl mb-10">
                   <p className="text-xs font-semibold text-blue-700 mb-2 flex items-center gap-1.5">
                     <i className="bi bi-person-workspace" aria-hidden="true" />
-                    <span>04. Senior Faculty Directory</span>
+                    <span>04. A/L &amp; O/L Teaching Panel</span>
                   </p>
                   <h2 className="font-display text-3xl font-bold tracking-tight text-slate-900 text-balance">
-                    Subject examiners with dedicated weekly consultation hours
+                    Dedicated Sri Lankan tuition teachers with weekly paper clinics
                   </h2>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {FACULTY_PROFILES.map((faculty) => (
                     <div
                       key={faculty.name}
@@ -902,20 +903,20 @@ export function GuestWebsite({
                         <div className="flex items-center justify-between gap-3 mb-3">
                           <span className="text-xs font-semibold text-blue-700 flex items-center gap-1.5">
                             <i className={`bi ${faculty.icon}`} aria-hidden="true" />
-                            <span>{faculty.department} Department</span>
-                          </span>
-                          <span className="font-mono text-xs text-slate-700 font-medium">
-                            {faculty.metric}
+                            <span>{faculty.department}</span>
                           </span>
                         </div>
                         <h3 className="font-display text-lg font-bold text-slate-900 mb-1.5">
                           {faculty.name}
                         </h3>
-                        <p className="text-sm text-slate-600 mb-4">{faculty.credentials}</p>
+                        <p className="text-sm text-slate-600 mb-3">{faculty.credentials}</p>
+                        <p className="font-mono text-xs text-emerald-700 font-semibold mb-4">
+                          {faculty.metric}
+                        </p>
                       </div>
                       <p className="text-xs text-slate-500 pt-3 border-t border-slate-200 flex items-center gap-2">
                         <i className="bi bi-clock-history text-slate-400" aria-hidden="true" />
-                        <span>Office Hours: {faculty.officeHours}</span>
+                        <span>Q&amp;A Hours: {faculty.officeHours}</span>
                       </p>
                     </div>
                   ))}
@@ -1030,7 +1031,7 @@ export function GuestWebsite({
                           maxLength={30}
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
-                          placeholder="+1 (555) 240-1980"
+                          placeholder="+94 77 240 1980"
                           className="w-full px-3.5 py-2.5 text-sm bg-slate-950 border border-slate-700 rounded-lg text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-400"
                         />
                       </div>
@@ -1039,7 +1040,7 @@ export function GuestWebsite({
                           htmlFor="inq-subject"
                           className="block text-xs font-medium text-slate-200 mb-1.5"
                         >
-                          Primary Subject Interest
+                          Primary A/L or O/L Subject
                         </label>
                         <select
                           id="inq-subject"
@@ -1061,7 +1062,7 @@ export function GuestWebsite({
                         htmlFor="inq-msg"
                         className="block text-xs font-medium text-slate-200 mb-1.5"
                       >
-                        Grade Level &amp; Exam Goals
+                        Exam Year (A/L or O/L) &amp; Preferred Medium
                       </label>
                       <textarea
                         id="inq-msg"
@@ -1070,7 +1071,7 @@ export function GuestWebsite({
                         maxLength={600}
                         value={message}
                         onChange={(e) => setMessage(e.target.value)}
-                        placeholder="Share your current grade, target exam board, and preferred class mode..."
+                        placeholder="e.g., 2026 A/L Maths stream or Grade 11 O/L student, English/Sinhala medium, Hall or Zoom..."
                         className="w-full px-3.5 py-2.5 text-sm bg-slate-950 border border-slate-700 rounded-lg text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-400"
                       />
                     </div>
@@ -1165,15 +1166,15 @@ export function GuestWebsite({
                   <div className="pt-4 border-t border-slate-800 space-y-2 text-xs text-slate-400">
                     <p className="flex items-center gap-2">
                       <i className="bi bi-geo-alt-fill text-slate-500" aria-hidden="true" />
-                      <span>420 Academic Crescent, Science Quarter · Campus &amp; Live Online</span>
+                      <span>No. 42, High Level Road, Nugegoda, Colombo · Hall &amp; Live Zoom</span>
                     </p>
                     <p className="flex items-center gap-2">
                       <i className="bi bi-clock-fill text-slate-500" aria-hidden="true" />
-                      <span>Mon–Sat · 08:30–20:00 · Registrar &amp; Bursar Office</span>
+                      <span>Mon–Sun · 08:00–19:30 · Hotline +94 11 281 4590</span>
                     </p>
                     <p className="flex items-center gap-2">
                       <i className="bi bi-envelope-fill text-slate-500" aria-hidden="true" />
-                      <span>admissions@tutionfirst.edu · bursar@tutionfirst.edu</span>
+                      <span>admissions@tutionfirst.lk · fees@tutionfirst.lk</span>
                     </p>
                   </div>
                 </div>
@@ -1277,7 +1278,7 @@ export function GuestWebsite({
                     <span>Monthly Tuition</span>
                   </p>
                   <p className="font-mono font-bold text-slate-900 tabular-nums">
-                    ${selectedCourseModal.monthlyFee} / month
+                    {formatLkr(selectedCourseModal.monthlyFee)} / month
                   </p>
                 </div>
               </div>
@@ -1285,7 +1286,7 @@ export function GuestWebsite({
               <div>
                 <h3 className="font-display text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
                   <i className="bi bi-list-check text-blue-700" aria-hidden="true" />
-                  <span>Term Curriculum Modules</span>
+                  <span>NIE Syllabus Units Covered</span>
                 </h3>
                 <ul className="space-y-2 text-xs text-slate-700">
                   {modalSyllabus.modules.map((mod) => (
@@ -1299,7 +1300,7 @@ export function GuestWebsite({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-200 text-xs">
                 <div>
-                  <p className="font-semibold text-slate-900 mb-1.5">Included Study Packets</p>
+                  <p className="font-semibold text-slate-900 mb-1.5">Included Monthly Tutes</p>
                   <ul className="space-y-1.5 text-slate-600">
                     {modalSyllabus.studyMaterials.map((mat) => (
                       <li key={mat} className="flex items-start gap-1.5">
@@ -1310,12 +1311,12 @@ export function GuestWebsite({
                   </ul>
                 </div>
                 <div>
-                  <p className="font-semibold text-slate-900 mb-1.5">Assessment Structure</p>
+                  <p className="font-semibold text-slate-900 mb-1.5">Assessment &amp; Paper Class</p>
                   <p className="text-slate-600 leading-relaxed mb-2">
                     {modalSyllabus.assessmentSplit}
                   </p>
                   <p className="text-slate-500">
-                    Weekly Contact: <strong className="text-slate-800">{modalSyllabus.weeklyHours}</strong>
+                    Weekly Schedule: <strong className="text-slate-800">{modalSyllabus.weeklyHours}</strong>
                   </p>
                 </div>
               </div>
@@ -1334,7 +1335,7 @@ export function GuestWebsite({
                   className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
                 >
                   <i className="bi bi-credit-card-2-front" aria-hidden="true" />
-                  <span>Enroll &amp; Pay (${selectedCourseModal.monthlyFee}/mo)</span>
+                  <span>Enroll &amp; Pay ({formatLkr(selectedCourseModal.monthlyFee)}/mo)</span>
                 </button>
               </div>
             </div>

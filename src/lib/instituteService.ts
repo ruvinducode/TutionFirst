@@ -300,7 +300,7 @@ export async function ensureStudentProfile(params: {
 
   let rollNumber = validPassedRoll ?? generateRollNumber();
   let portalPasscode = validPassedCode ?? generatePasscode();
-  let gradeLevel = params.gradeLevel ?? 'Grade 11–12 / A-Level';
+  let gradeLevel = params.gradeLevel ?? 'G.C.E. A/L (Grade 12–13)';
   let fullName = params.fullName.trim() || params.email.split('@')[0] || 'TutionFirst Student';
   let matchedInviteId: string | null = null;
 

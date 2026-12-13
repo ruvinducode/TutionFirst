@@ -74,7 +74,11 @@ service cloud.firestore {
              ]) &&
              data.code is string && data.code.size() >= 3 && data.code.size() <= 24 && data.code.matches('^[A-Z]{2,5}-[0-9]{3,4}$') &&
              data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
-             data.subject in ['Mathematics', 'Physics', 'Chemistry', 'Computer Science', 'Biology', 'Economics'] &&
+             data.subject in [
+               'Combined Maths', 'Physics', 'Chemistry', 'Biology', 'ICT',
+               'Accounting', 'Economics', 'O/L Mathematics', 'O/L Science', 'O/L English',
+               'Mathematics', 'Computer Science'
+             ] &&
              data.gradeLevel is string && data.gradeLevel.size() >= 2 && data.gradeLevel.size() <= 40 &&
              data.mode in ['In-Person', 'Live Online', 'Hybrid'] &&
              data.instructorName is string && data.instructorName.size() >= 2 && data.instructorName.size() <= 80 &&

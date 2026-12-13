@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
-  SUBJECT_ICON_MAP,
-  SUBJECT_SYLLABUS_MAP,
+  formatLkr,
+  getSubjectIcon,
+  getSubjectSyllabus,
   WEEKLY_TIMETABLE_SLOTS,
 } from '../data/catalogDefaults';
 import {
@@ -386,7 +387,7 @@ export function StudentPortal({
       setReceiptPayment(updatedReceipt);
       setActionMessage({
         type: 'success',
-        text: `Payment of $${checkoutPayment.amount} confirmed for ${checkoutPayment.courseTitle}. Digital receipt ${checkoutPayment.receiptNumber} generated.`,
+        text: `Payment of ${formatLkr(checkoutPayment.amount)} confirmed for ${checkoutPayment.courseTitle}. Digital receipt ${checkoutPayment.receiptNumber} generated.`,
       });
     } catch (err) {
       setCheckoutError(err instanceof Error ? err.message : 'Online payment failed. Please retry.');
@@ -503,7 +504,7 @@ export function StudentPortal({
               className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <i className="bi bi-credit-card-2-front" aria-hidden="true" />
-              <span>Pay Fees{feeSummary.due > 0 ? ` ($${feeSummary.due})` : ''}</span>
+              <span>Pay Fees{feeSummary.due > 0 ? ` (${formatLkr(feeSummary.due)})` : ''}</span>
             </button>
           </div>
         </header>
@@ -607,7 +608,7 @@ export function StudentPortal({
                         />
                         <div>
                           <p className="text-sm font-semibold text-slate-900">
-                            Tuition balance due: ${feeSummary.due} ({feeSummary.pendingCount}{' '}
+                            Tuition balance due: {formatLkr(feeSummary.due)} ({feeSummary.pendingCount}{' '}
                             unpaid invoice{feeSummary.pendingCount > 1 ? 's' : ''})
                           </p>
                           <p className="text-xs text-slate-600">
@@ -659,7 +660,7 @@ export function StudentPortal({
                             feeSummary.due > 0 ? 'text-amber-700' : 'text-emerald-700'
                           }`}
                         >
-                          ${feeSummary.due}
+                          {formatLkr(feeSummary.due)}
                         </p>
                       </div>
                       <span className="w-9 h-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
@@ -670,7 +671,7 @@ export function StudentPortal({
                       <div>
                         <p className="text-xs text-slate-500 mb-1">Total Paid</p>
                         <p className="font-mono text-2xl font-bold text-slate-900 tabular-nums">
-                          ${feeSummary.paid}
+                          {formatLkr(feeSummary.paid)}
                         </p>
                       </div>
                       <span className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
@@ -723,7 +724,7 @@ export function StudentPortal({
                           {activeEnrollments.map((enr) => {
                             const matchedCourse = courses.find((c) => c.id === enr.courseId);
                             const subjIcon = matchedCourse
-                              ? SUBJECT_ICON_MAP[matchedCourse.subject]
+                              ? getSubjectIcon(matchedCourse.subject)
                               : 'bi-book';
                             const courseAttendance = attendanceRecords.filter(
                               (r) => r.courseId === enr.courseId,
@@ -745,14 +746,14 @@ export function StudentPortal({
                                           {enr.courseCode}
                                         </span>
                                         <span aria-hidden="true">·</span>
-                                        <span>{matchedCourse?.schedule || 'Scheduled Cohort'}</span>
+                                        <span>{matchedCourse?.schedule || 'Scheduled Class'}</span>
                                       </div>
                                       <p className="text-sm font-bold text-slate-900">
                                         {enr.courseTitle}
                                       </p>
                                       <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
-                                        {matchedCourse?.instructorName || 'TutionFirst Faculty'} ·
-                                        Fee ${enr.monthlyFee}/mo
+                                        {matchedCourse?.instructorName || 'TutionFirst Teacher'} ·
+                                        Fee {formatLkr(enr.monthlyFee)}/mo
                                       </p>
                                     </div>
                                   </div>
@@ -917,7 +918,7 @@ export function StudentPortal({
                               <div className="p-5">
                                 <div className="flex items-center gap-2 text-xs text-slate-500 mb-1.5">
                                   <i
-                                    className={`bi ${SUBJECT_ICON_MAP[course.subject]} text-blue-700`}
+                                    className={`bi ${getSubjectIcon(course.subject)} text-blue-700`}
                                     aria-hidden="true"
                                   />
                                   <span className="font-mono font-semibold text-slate-700">
@@ -942,7 +943,7 @@ export function StudentPortal({
 
                             <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
                               <span className="font-mono text-base font-bold text-slate-900 tabular-nums">
-                                ${course.monthlyFee}
+                                {formatLkr(course.monthlyFee)}
                                 <span className="font-sans text-xs font-normal text-slate-500">
                                   /mo
                                 </span>
@@ -1082,7 +1083,7 @@ export function StudentPortal({
                   ) : (
                     <div className="space-y-5">
                       {enrolledCourseObjects.map((course) => {
-                        const detail = SUBJECT_SYLLABUS_MAP[course.subject];
+                        const detail = getSubjectSyllabus(course.subject);
                         return (
                           <div
                             key={course.id}
@@ -1092,7 +1093,7 @@ export function StudentPortal({
                               <div className="flex items-center gap-3">
                                 <span className="w-9 h-9 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
                                   <i
-                                    className={`bi ${SUBJECT_ICON_MAP[course.subject]}`}
+                                    className={`bi ${getSubjectIcon(course.subject)}`}
                                     aria-hidden="true"
                                   />
                                 </span>
@@ -1199,14 +1200,14 @@ export function StudentPortal({
                       <div>
                         <span className="text-[11px] text-slate-500 block">Outstanding</span>
                         <span className="font-mono font-bold text-amber-700 tabular-nums">
-                          ${feeSummary.due}
+                          {formatLkr(feeSummary.due)}
                         </span>
                       </div>
                       <div className="h-7 w-px bg-slate-200" />
                       <div>
                         <span className="text-[11px] text-slate-500 block">Total Paid</span>
                         <span className="font-mono font-bold text-emerald-700 tabular-nums">
-                          ${feeSummary.paid}
+                          {formatLkr(feeSummary.paid)}
                         </span>
                       </div>
                     </div>
@@ -1223,14 +1224,14 @@ export function StudentPortal({
                           No fee invoices found
                         </p>
                         <p className="text-xs text-slate-500 mb-5">
-                          Enroll in a course to generate your first monthly tuition invoice.
+                          Enroll in a class to generate your first monthly tuition invoice.
                         </p>
                         <button
                           type="button"
                           onClick={() => setActiveTab('courses')}
                           className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
                         >
-                          Browse Courses
+                          Browse Classes
                         </button>
                       </div>
                     ) : (
@@ -1259,7 +1260,7 @@ export function StudentPortal({
                                   {pay.billingMonth}
                                 </td>
                                 <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-900 tabular-nums whitespace-nowrap">
-                                  ${pay.amount}
+                                  {formatLkr(pay.amount)}
                                 </td>
                                 <td className="py-3.5 px-4 whitespace-nowrap">
                                   {pay.status === 'paid' && (
@@ -1451,7 +1452,7 @@ export function StudentPortal({
                             maxLength={30}
                             value={editPhone}
                             onChange={(e) => setEditPhone(e.target.value)}
-                            placeholder="+1 (555) 234-5678"
+                            placeholder="+94 77 234 5678"
                             className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-blue-700"
                           />
                         </div>
@@ -1529,7 +1530,7 @@ export function StudentPortal({
                   <p className="text-sm font-bold text-slate-900">{checkoutPayment.courseTitle}</p>
                 </div>
                 <p className="font-mono text-xl font-bold text-slate-900 tabular-nums">
-                  ${checkoutPayment.amount}
+                  {formatLkr(checkoutPayment.amount)}
                 </p>
               </div>
 
@@ -1658,7 +1659,8 @@ export function StudentPortal({
                     className="w-full px-3.5 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:border-blue-700"
                   />
                   <p className="text-xs text-slate-500 mt-1.5">
-                    Account: TutionFirst Bursar Desk · Routing 021000021 · Acct 8840-2910
+                    Account: TutionFirst Institute · Bank of Ceylon / Commercial Bank · Acct
+                    0088-4029-10 (Nugegoda Branch)
                   </p>
                 </div>
               )}
@@ -1683,7 +1685,11 @@ export function StudentPortal({
                   className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
                 >
                   <i className="bi bi-lock-fill text-xs" aria-hidden="true" />
-                  <span>{paying ? 'Processing...' : `Confirm Payment ($${checkoutPayment.amount})`}</span>
+                  <span>
+                    {paying
+                      ? 'Processing...'
+                      : `Confirm Payment (${formatLkr(checkoutPayment.amount)})`}
+                  </span>
                 </button>
               </div>
             </form>
@@ -1765,7 +1771,7 @@ export function StudentPortal({
                 <div className="py-3 flex justify-between gap-4 text-base">
                   <dt className="font-semibold text-slate-900">Amount Paid</dt>
                   <dd className="font-mono font-bold text-slate-900 tabular-nums">
-                    ${receiptPayment.amount}
+                    {formatLkr(receiptPayment.amount)}
                   </dd>
                 </div>
               </dl>

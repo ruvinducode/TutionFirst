@@ -1,12 +1,16 @@
 import type { Timestamp } from 'firebase/firestore';
 
 export type CourseSubject =
-  | 'Mathematics'
+  | 'Combined Maths'
   | 'Physics'
   | 'Chemistry'
-  | 'Computer Science'
   | 'Biology'
-  | 'Economics';
+  | 'ICT'
+  | 'Accounting'
+  | 'Economics'
+  | 'O/L Mathematics'
+  | 'O/L Science'
+  | 'O/L English';
 
 export type CourseMode = 'In-Person' | 'Live Online' | 'Hybrid';
 export type CourseImageKey = 'mathematics' | 'physics' | 'chemistry' | 'computer_science' | 'campus';
@@ -22,12 +26,16 @@ export type AttendanceStatus = 'present' | 'late' | 'absent' | 'excused';
 export type AttendanceMarkerRole = 'student' | 'admin';
 
 export const COURSE_SUBJECTS: CourseSubject[] = [
-  'Mathematics',
+  'Combined Maths',
   'Physics',
   'Chemistry',
-  'Computer Science',
   'Biology',
+  'ICT',
+  'Accounting',
   'Economics',
+  'O/L Mathematics',
+  'O/L Science',
+  'O/L English',
 ];
 
 export const COURSE_MODES: CourseMode[] = ['In-Person', 'Live Online', 'Hybrid'];

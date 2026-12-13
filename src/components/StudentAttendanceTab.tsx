@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { SUBJECT_ICON_MAP } from '../data/catalogDefaults';
+import { getSubjectIcon } from '../data/catalogDefaults';
 import {
   computeAttendanceRate,
   getTodayIsoDate,
@@ -330,7 +330,7 @@ export function StudentAttendanceTab({
               const isLockedByAdmin = todayRec?.markedByRole === 'admin';
               const isBusy = busyCourseId === enr.courseId;
               const subjIcon = matchedCourse
-                ? SUBJECT_ICON_MAP[matchedCourse.subject]
+                ? getSubjectIcon(matchedCourse.subject)
                 : 'bi-book';
               const remarkVal =
                 remarksByCourse[enr.courseId] !== undefined

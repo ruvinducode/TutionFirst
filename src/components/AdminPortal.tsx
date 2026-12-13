@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { SUBJECT_ICON_MAP } from '../data/catalogDefaults';
+import { formatLkr, getSubjectIcon } from '../data/catalogDefaults';
 import { BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
 import {
   addAdminRole,
@@ -68,13 +68,13 @@ interface AdminPortalProps {
 const EMPTY_COURSE_FORM = {
   code: '',
   title: '',
-  subject: 'Mathematics' as CourseSubject,
-  gradeLevel: 'Grade 11–12 / A-Level',
+  subject: 'Combined Maths' as CourseSubject,
+  gradeLevel: 'G.C.E. A/L (Grade 12–13)',
   mode: 'Hybrid' as CourseMode,
   instructorName: '',
   schedule: '',
-  monthlyFee: 145,
-  seatsTotal: 24,
+  monthlyFee: 4000,
+  seatsTotal: 40,
   seatsEnrolled: 0,
   summary: '',
   imageKey: 'mathematics' as CourseImageKey,
@@ -119,7 +119,7 @@ export function AdminPortal({
   // Issue Student Credential Invite Form
   const [invName, setInvName] = useState('');
   const [invEmail, setInvEmail] = useState('');
-  const [invGrade, setInvGrade] = useState('Grade 11–12 / A-Level');
+  const [invGrade, setInvGrade] = useState('G.C.E. A/L (Grade 12–13)');
   const [invRoll, setInvRoll] = useState(() => generateRollNumber());
   const [invPass, setInvPass] = useState(() => generatePasscode());
   const [issuingInvite, setIssuingInvite] = useState(false);
@@ -134,7 +134,7 @@ export function AdminPortal({
   const [feeStudentId, setFeeStudentId] = useState('');
   const [feeCourseId, setFeeCourseId] = useState('');
   const [feeMonth, setFeeMonth] = useState(() => getCurrentBillingMonth());
-  const [feeAmount, setFeeAmount] = useState('145');
+  const [feeAmount, setFeeAmount] = useState('4000');
   const [feeFilter, setFeeFilter] = useState<'all' | PaymentStatus>('all');
 
   // Publish Announcement Form
@@ -475,7 +475,7 @@ export function AdminPortal({
       await loadAllAdminData();
       setFeedback({
         type: 'success',
-        text: `Monthly invoice ($${feeAmount}) issued to ${stu.fullName} for ${crs.title}.`,
+        text: `Monthly invoice (${formatLkr(Number(feeAmount))}) issued to ${stu.fullName} for ${crs.title}.`,
       });
     } catch (err) {
       setFeedback({
@@ -635,12 +635,12 @@ export function AdminPortal({
                 </span>
                 <div>
                   <h2 className="font-display text-base font-bold text-white mb-1">
-                    Initialize TutionFirst Live Course Catalog
+                    Initialize Sri Lanka G.C.E. A/L &amp; O/L Class Catalog
                   </h2>
                   <p className="text-xs text-slate-300 max-w-xl">
-                    Populate Firestore with the 6 core TutionFirst subjects (Mathematics, Physics,
-                    Chemistry, Computer Science, Biology, Economics) and official term announcements
-                    so students can enroll and pay fees immediately.
+                    Populate Firestore with 9 core Sri Lankan A/L &amp; O/L classes (Combined
+                    Maths, Physics, Chemistry, Biology, ICT, Accounting, O/L Maths, O/L Science,
+                    O/L English) and official notices.
                   </p>
                 </div>
               </div>
@@ -651,7 +651,7 @@ export function AdminPortal({
                 className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-60 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <i className="bi bi-lightning-charge-fill" aria-hidden="true" />
-                <span>{initializing ? 'Initializing...' : 'Initialize 6 Courses & Notices'}</span>
+                <span>{initializing ? 'Loading...' : 'Load 9 A/L & O/L Classes'}</span>
               </button>
             </div>
           )}
@@ -687,7 +687,7 @@ export function AdminPortal({
                   <div>
                     <p className="text-xs text-slate-500 mb-1">Fees Collected</p>
                     <p className="font-mono text-2xl font-bold text-emerald-700 tabular-nums">
-                      ${stats.collected}
+                      {formatLkr(stats.collected)}
                     </p>
                   </div>
                   <span className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
@@ -698,7 +698,7 @@ export function AdminPortal({
                   <div>
                     <p className="text-xs text-slate-500 mb-1">Outstanding Balance</p>
                     <p className="font-mono text-2xl font-bold text-amber-700 tabular-nums">
-                      ${stats.pending}
+                      {formatLkr(stats.pending)}
                     </p>
                   </div>
                   <span className="w-9 h-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
@@ -839,7 +839,7 @@ export function AdminPortal({
                           </div>
                           <div className="text-right">
                             <p className="font-mono text-sm font-bold text-slate-900 tabular-nums">
-                              ${p.amount}
+                              {formatLkr(p.amount)}
                             </p>
                             <p className="text-xs capitalize text-slate-500">{p.status}</p>
                           </div>
@@ -932,13 +932,13 @@ export function AdminPortal({
                       onChange={(e) =>
                         setCourseForm({ ...courseForm, code: e.target.value.toUpperCase() })
                       }
-                      placeholder="MTH-1201"
+                      placeholder="CMT-2026"
                       className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg focus:outline-none focus:border-blue-700"
                     />
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Course Title
+                      Class Title
                     </label>
                     <input
                       type="text"
@@ -946,7 +946,7 @@ export function AdminPortal({
                       maxLength={120}
                       value={courseForm.title}
                       onChange={(e) => setCourseForm({ ...courseForm, title: e.target.value })}
-                      placeholder="Further Calculus & Linear Algebra"
+                      placeholder="G.C.E. A/L Combined Mathematics (Theory & Paper Class)"
                       className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-blue-700"
                     />
                   </div>
@@ -987,7 +987,7 @@ export function AdminPortal({
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Monthly Fee ($)
+                      Monthly Fee (Rs.)
                     </label>
                     <input
                       type="number"
@@ -1022,7 +1022,7 @@ export function AdminPortal({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Instructor Name
+                      Teacher Name
                     </label>
                     <input
                       type="text"
@@ -1032,7 +1032,7 @@ export function AdminPortal({
                       onChange={(e) =>
                         setCourseForm({ ...courseForm, instructorName: e.target.value })
                       }
-                      placeholder="Dr. Aravinda Perera"
+                      placeholder="Mr. Aravinda Perera"
                       className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
                     />
                   </div>
@@ -1131,20 +1131,31 @@ export function AdminPortal({
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                 <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                   <h3 className="font-display text-sm font-bold text-slate-900">
-                    Published Course Catalog ({filteredCourses.length})
+                    Published A/L &amp; O/L Class Catalog ({filteredCourses.length})
                   </h3>
-                  <div className="relative min-w-[220px]">
-                    <i
-                      className="bi bi-search text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                      aria-hidden="true"
-                    />
-                    <input
-                      type="search"
-                      value={courseSearch}
-                      onChange={(e) => setCourseSearch(e.target.value)}
-                      placeholder="Filter courses..."
-                      className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-blue-700"
-                    />
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      disabled={initializing}
+                      onClick={handleInitializeCatalog}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg whitespace-nowrap cursor-pointer disabled:opacity-60"
+                    >
+                      <i className="bi bi-cloud-download" aria-hidden="true" />
+                      <span>{initializing ? 'Syncing...' : 'Load Sri Lanka A/L & O/L Catalog'}</span>
+                    </button>
+                    <div className="relative min-w-[200px]">
+                      <i
+                        className="bi bi-search text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="search"
+                        value={courseSearch}
+                        onChange={(e) => setCourseSearch(e.target.value)}
+                        placeholder="Filter classes..."
+                        className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-blue-700"
+                      />
+                    </div>
                   </div>
                 </div>
                 <div className="overflow-x-auto">
@@ -1152,7 +1163,7 @@ export function AdminPortal({
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
                         <th className="py-3 px-4">Code</th>
-                        <th className="py-3 px-4">Course &amp; Instructor</th>
+                        <th className="py-3 px-4">Class &amp; Teacher</th>
                         <th className="py-3 px-4">Schedule</th>
                         <th className="py-3 px-4 text-right">Fee</th>
                         <th className="py-3 px-4">Visibility</th>
@@ -1165,7 +1176,7 @@ export function AdminPortal({
                           <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-800 whitespace-nowrap">
                             <span className="inline-flex items-center gap-1.5">
                               <i
-                                className={`bi ${SUBJECT_ICON_MAP[c.subject]} text-blue-700`}
+                                className={`bi ${getSubjectIcon(c.subject)} text-blue-700`}
                                 aria-hidden="true"
                               />
                               <span>{c.code}</span>
@@ -1180,8 +1191,8 @@ export function AdminPortal({
                           <td className="py-3 px-4 text-xs font-mono text-slate-600 whitespace-nowrap">
                             {c.schedule}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 tabular-nums">
-                            ${c.monthlyFee}
+                          <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                            {formatLkr(c.monthlyFee)}
                           </td>
                           <td className="py-3 px-4 text-xs">
                             {c.isActive ? (
@@ -1602,7 +1613,7 @@ export function AdminPortal({
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Billing Month &amp; Amount ($)
+                      Billing Month &amp; Amount (Rs.)
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       <input
@@ -1701,8 +1712,8 @@ export function AdminPortal({
                             <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
                               {pay.billingMonth}
                             </td>
-                            <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 tabular-nums">
-                              ${pay.amount}
+                            <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                              {formatLkr(pay.amount)}
                             </td>
                             <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
                               {pay.paymentMethod}

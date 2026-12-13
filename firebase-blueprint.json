@@ -52,7 +52,20 @@
         },
         "subject": {
           "type": "string",
-          "enum": ["Mathematics", "Physics", "Chemistry", "Computer Science", "Biology", "Economics"]
+          "enum": [
+            "Combined Maths",
+            "Physics",
+            "Chemistry",
+            "Biology",
+            "ICT",
+            "Accounting",
+            "Economics",
+            "O/L Mathematics",
+            "O/L Science",
+            "O/L English",
+            "Mathematics",
+            "Computer Science"
+          ]
         },
         "gradeLevel": {
           "type": "string",
@@ -75,7 +88,7 @@
         },
         "monthlyFee": {
           "type": "number",
-          "description": "Monthly tuition fee in USD."
+          "description": "Monthly tuition fee in LKR (Rs.)."
         },
         "seatsTotal": {
           "type": "number",
