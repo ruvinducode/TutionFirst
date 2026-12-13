@@ -5,6 +5,7 @@ import { BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
 import {
   addAdminRole,
   createCredentialInviteAdmin,
+  createTeacherInviteAdmin,
   deleteAnnouncementAdmin,
   deleteCourseAdmin,
   fetchAdminsList,
@@ -15,19 +16,24 @@ import {
   fetchAllInquiriesAdmin,
   fetchAllPaymentsAdmin,
   fetchAllStudentsAdmin,
+  fetchAllTeachersAdmin,
   fetchCredentialInvitesAdmin,
+  fetchTeacherInvitesAdmin,
   generatePasscode,
   generateRollNumber,
+  generateTeacherInviteCode,
   getCurrentBillingMonth,
   initializeInstituteCatalogAdmin,
   issueFeeInvoiceAdmin,
   publishAnnouncementAdmin,
   removeAdminRole,
   revokeCredentialInviteAdmin,
+  revokeTeacherInviteAdmin,
   saveCourseAdmin,
   updateInquiryStatusAdmin,
   updatePaymentStatusAdmin,
   updateStudentStatusAdmin,
+  updateTeacherStatusAdmin,
 } from '../lib/instituteService';
 import type {
   AdminRole,
@@ -46,6 +52,9 @@ import type {
   PaymentStatus,
   StudentProfile,
   StudentStatus,
+  TeacherInvite,
+  TeacherProfile,
+  TeacherStatus,
 } from '../types/institute';
 import {
   ANNOUNCEMENT_CATEGORIES,
@@ -62,6 +71,7 @@ interface AdminPortalProps {
   onCoursesMutated: () => Promise<void>;
   onGoToGuest: () => void;
   onGoToStudent: () => void;
+  onGoToTeacher: () => void;
   onSignOut: () => Promise<void>;
 }
 
@@ -86,6 +96,7 @@ export function AdminPortal({
   onCoursesMutated,
   onGoToGuest,
   onGoToStudent,
+  onGoToTeacher,
   onSignOut,
 }: AdminPortalProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -94,6 +105,8 @@ export function AdminPortal({
   const [courses, setCourses] = useState<Course[]>([]);
   const [students, setStudents] = useState<StudentProfile[]>([]);
   const [invites, setInvites] = useState<CredentialInvite[]>([]);
+  const [teachers, setTeachers] = useState<TeacherProfile[]>([]);
+  const [teacherInvites, setTeacherInvites] = useState<TeacherInvite[]>([]);
   const [admins, setAdmins] = useState<AdminRole[]>([]);
   const [payments, setPayments] = useState<FeePayment[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -124,6 +137,13 @@ export function AdminPortal({
   const [invPass, setInvPass] = useState(() => generatePasscode());
   const [issuingInvite, setIssuingInvite] = useState(false);
 
+  // Issue Teacher Portal Invite Form
+  const [teacherInvName, setTeacherInvName] = useState('');
+  const [teacherInvEmail, setTeacherInvEmail] = useState('');
+  const [teacherInvSubject, setTeacherInvSubject] = useState<CourseSubject>('Combined Maths');
+  const [teacherInvCode, setTeacherInvCode] = useState(() => generateTeacherInviteCode());
+  const [issuingTeacherInvite, setIssuingTeacherInvite] = useState(false);
+
   // Add Admin Form
   const [newAdminUid, setNewAdminUid] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
@@ -150,6 +170,8 @@ export function AdminPortal({
         courseList,
         studentList,
         inviteList,
+        teacherList,
+        teacherInviteList,
         adminList,
         paymentList,
         announcementList,
@@ -160,6 +182,8 @@ export function AdminPortal({
         fetchAllCoursesAdmin(),
         fetchAllStudentsAdmin(),
         fetchCredentialInvitesAdmin(),
+        fetchAllTeachersAdmin().catch(() => []),
+        fetchTeacherInvitesAdmin().catch(() => []),
         fetchAdminsList(),
         fetchAllPaymentsAdmin(),
         fetchAllAnnouncementsSignedIn().catch(() => []),
@@ -171,6 +195,8 @@ export function AdminPortal({
       setCourses(courseList);
       setStudents(studentList);
       setInvites(inviteList);
+      setTeachers(teacherList);
+      setTeacherInvites(teacherInviteList);
       setAdmins(adminList);
       setPayments(paymentList);
       setAnnouncements(announcementList);
@@ -302,10 +328,16 @@ export function AdminPortal({
 
   const portalLinks: SidebarActionItem[] = [
     {
+      id: 'teacher-view',
+      label: 'Teacher Dashboard',
+      icon: 'bi-easel2',
+      tone: 'primary',
+      onClick: onGoToTeacher,
+    },
+    {
       id: 'student-view',
       label: 'Student Portal View',
       icon: 'bi-person-badge',
-      tone: 'primary',
       onClick: onGoToStudent,
     },
     {
@@ -430,6 +462,35 @@ export function AdminPortal({
       });
     } finally {
       setIssuingInvite(false);
+    }
+  };
+
+  const handleIssueTeacherInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    setIssuingTeacherInvite(true);
+    try {
+      const created = await createTeacherInviteAdmin({
+        teacherName: teacherInvName,
+        teacherEmail: teacherInvEmail,
+        subject: teacherInvSubject,
+        inviteCode: teacherInvCode,
+      });
+      setTeacherInvName('');
+      setTeacherInvEmail('');
+      setTeacherInvCode(generateTeacherInviteCode());
+      await loadAllAdminData();
+      setFeedback({
+        type: 'success',
+        text: `Issued Teacher Dashboard invite code (${created.inviteCode}) for ${created.teacherName} (${created.teacherEmail}).`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to issue teacher invite code.',
+      });
+    } finally {
+      setIssuingTeacherInvite(false);
     }
   };
 
@@ -1479,6 +1540,197 @@ export function AdminPortal({
                         ))}
                       </tbody>
                     </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Teacher Dashboard Invites & Authorized Teachers */}
+              <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-display text-sm font-bold text-slate-900 flex items-center gap-2">
+                      <i className="bi bi-easel2-fill text-emerald-700" aria-hidden="true" />
+                      <span>Teacher Dashboard Access &amp; Invite Codes</span>
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Invite A/L &amp; O/L teachers so they can update courses, schedule Zoom &amp;
+                      Teams classes, and publish Tutes &amp; videos directly to the Guest Page.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onGoToTeacher}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer"
+                  >
+                    <i className="bi bi-easel2" aria-hidden="true" />
+                    <span>Open Teacher Dashboard</span>
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={handleIssueTeacherInvite}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end p-4 bg-slate-50 border border-slate-200 rounded-lg"
+                >
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Teacher Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={100}
+                      value={teacherInvName}
+                      onChange={(e) => setTeacherInvName(e.target.value)}
+                      placeholder="Mr. Kasun Perera"
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Teacher Email
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      maxLength={120}
+                      value={teacherInvEmail}
+                      onChange={(e) => setTeacherInvEmail(e.target.value)}
+                      placeholder="teacher@gmail.com"
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      A/L or O/L Subject
+                    </label>
+                    <select
+                      value={teacherInvSubject}
+                      onChange={(e) => setTeacherInvSubject(e.target.value as CourseSubject)}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg"
+                    >
+                      {COURSE_SUBJECTS.map((subj) => (
+                        <option key={subj} value={subj}>
+                          {subj}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Teacher Code
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={teacherInvCode}
+                      onChange={(e) => setTeacherInvCode(e.target.value.toUpperCase())}
+                      className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-lg"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={issuingTeacherInvite}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 rounded-lg cursor-pointer"
+                  >
+                    <i className="bi bi-person-plus" aria-hidden="true" />
+                    <span>{issuingTeacherInvite ? 'Issuing...' : 'Invite Teacher'}</span>
+                  </button>
+                </form>
+
+                {teacherInvites.length > 0 && (
+                  <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+                          <th className="py-2.5 px-4">Invite Code</th>
+                          <th className="py-2.5 px-4">Teacher</th>
+                          <th className="py-2.5 px-4">Subject</th>
+                          <th className="py-2.5 px-4">Status</th>
+                          <th className="py-2.5 px-4 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 text-xs">
+                        {teacherInvites.map((ti) => (
+                          <tr key={ti.id}>
+                            <td className="py-2.5 px-4 font-mono font-semibold text-slate-900">
+                              {ti.inviteCode}
+                            </td>
+                            <td className="py-2.5 px-4">
+                              <p className="font-semibold text-slate-900">{ti.teacherName}</p>
+                              <p className="text-slate-500">{ti.teacherEmail}</p>
+                            </td>
+                            <td className="py-2.5 px-4 text-slate-700">{ti.subject}</td>
+                            <td className="py-2.5 px-4 capitalize text-slate-700">{ti.status}</td>
+                            <td className="py-2.5 px-4 text-right whitespace-nowrap space-x-3">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  copyCredentials(
+                                    `ti-${ti.id}`,
+                                    `TutionFirst Teacher Dashboard\nEmail: ${ti.teacherEmail}\nTeacher Code: ${ti.inviteCode}\nSubject: ${ti.subject}`,
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline cursor-pointer"
+                              >
+                                <i
+                                  className={`bi ${copiedId === `ti-${ti.id}` ? 'bi-check2' : 'bi-clipboard'}`}
+                                  aria-hidden="true"
+                                />
+                                <span>{copiedId === `ti-${ti.id}` ? 'Copied' : 'Copy'}</span>
+                              </button>
+                              {ti.status === 'issued' && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await revokeTeacherInviteAdmin(ti.id);
+                                    await loadAllAdminData();
+                                  }}
+                                  className="font-medium text-red-700 hover:underline cursor-pointer"
+                                >
+                                  Revoke
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {teachers.length > 0 && (
+                  <div className="divide-y divide-slate-200 border-t border-slate-200 pt-2">
+                    <p className="text-xs font-semibold text-slate-700 pb-2">
+                      Active Teacher Accounts ({teachers.length})
+                    </p>
+                    {teachers.map((t) => (
+                      <div
+                        key={t.uid}
+                        className="py-2.5 flex flex-wrap items-center justify-between gap-4 text-xs"
+                      >
+                        <div>
+                          <p className="font-semibold text-slate-900">
+                            {t.fullName} · {t.subject}
+                          </p>
+                          <p className="text-slate-500">
+                            {t.email}
+                            {t.qualifications ? ` · ${t.qualifications}` : ''}
+                          </p>
+                        </div>
+                        <select
+                          value={t.status}
+                          aria-label={`Teacher status for ${t.fullName}`}
+                          onChange={async (e) => {
+                            await updateTeacherStatusAdmin(t.uid, e.target.value as TeacherStatus);
+                            await loadAllAdminData();
+                          }}
+                          className="px-2.5 py-1 text-xs border border-slate-200 rounded-md bg-white"
+                        >
+                          <option value="active">Active</option>
+                          <option value="inactive">Inactive</option>
+                        </select>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>

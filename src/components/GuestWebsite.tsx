@@ -3,8 +3,13 @@ import type { User } from 'firebase/auth';
 import {
   DEFAULT_ANNOUNCEMENTS,
   DEFAULT_CATALOG_COURSES,
+  DEFAULT_ONLINE_CLASSES,
+  DEFAULT_STUDY_MATERIALS,
+  downloadTuteAsFile,
+  extractYouTubeEmbedUrl,
   FACULTY_PROFILES,
   formatLkr,
+  getMaterialTypeIcon,
   getSubjectIcon,
   getSubjectSyllabus,
   STUDENT_TESTIMONIALS,
@@ -17,19 +22,27 @@ import type {
   Course,
   CourseMode,
   CourseSubject,
+  OnlineClassSession,
   PortalLoginTarget,
+  StudyMaterial,
 } from '../types/institute';
 import { COURSE_MODES, COURSE_SUBJECTS } from '../types/institute';
 import { ResilientImage } from './ResilientImage';
 
+type GuestResourceFilter = 'all' | 'videos' | 'tutes' | 'papers' | 'live';
+
 interface GuestWebsiteProps {
   user: User | null;
   isAdmin: boolean;
+  isTeacher: boolean;
   courses: Course[];
   announcements: Announcement[];
+  onlineClasses: OnlineClassSession[];
+  studyMaterials: StudyMaterial[];
   coursesLoading: boolean;
   onOpenLogin: (target: PortalLoginTarget, preselectedCourseId?: string) => void;
   onOpenStudentPortal: (preselectedCourseId?: string) => void;
+  onOpenTeacherPortal: () => void;
   onOpenAdminPortal: () => void;
   onQuickGoogleSignIn: () => Promise<User | null>;
 }
@@ -37,11 +50,15 @@ interface GuestWebsiteProps {
 export function GuestWebsite({
   user,
   isAdmin,
+  isTeacher,
   courses,
   announcements,
+  onlineClasses,
+  studyMaterials,
   coursesLoading,
   onOpenLogin,
   onOpenStudentPortal,
+  onOpenTeacherPortal,
   onOpenAdminPortal,
   onQuickGoogleSignIn,
 }: GuestWebsiteProps) {
@@ -53,6 +70,12 @@ export function GuestWebsite({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCourseModal, setSelectedCourseModal] = useState<Course | null>(null);
   const [selectedDay, setSelectedDay] = useState(WEEKLY_TIMETABLE_SLOTS[0].day);
+
+  // Public Tutes, Videos & Live Zoom/Teams Classes state
+  const [resourceFilter, setResourceFilter] = useState<GuestResourceFilter>('all');
+  const [resourceSubject, setResourceSubject] = useState<'All' | CourseSubject>('All');
+  const [selectedMaterialModal, setSelectedMaterialModal] = useState<StudyMaterial | null>(null);
+  const [copiedSessionId, setCopiedSessionId] = useState<string | null>(null);
 
   // Inquiry form state
   const [fullName, setFullName] = useState(user?.displayName || '');
@@ -75,6 +98,45 @@ export function GuestWebsite({
     if (announcements.length > 0) return announcements;
     return DEFAULT_ANNOUNCEMENTS.map((a) => ({ ...a, createdAt: null, updatedAt: null }));
   }, [announcements]);
+
+  const displayedOnlineClasses: OnlineClassSession[] = useMemo(() => {
+    const source =
+      onlineClasses.length > 0
+        ? onlineClasses
+        : DEFAULT_ONLINE_CLASSES.map((s) => ({ ...s, createdAt: null, updatedAt: null }));
+    return source.filter((s) => s.status !== 'cancelled');
+  }, [onlineClasses]);
+
+  const displayedStudyMaterials: StudyMaterial[] = useMemo(() => {
+    if (studyMaterials.length > 0) return studyMaterials;
+    return DEFAULT_STUDY_MATERIALS.map((m) => ({ ...m, createdAt: null, updatedAt: null }));
+  }, [studyMaterials]);
+
+  const filteredMaterials = useMemo(() => {
+    return displayedStudyMaterials.filter((item) => {
+      if (resourceSubject !== 'All' && item.subject !== resourceSubject) return false;
+      if (resourceFilter === 'videos') return item.materialType === 'Video Lesson';
+      if (resourceFilter === 'tutes') {
+        return item.materialType === 'Tute' || item.materialType === 'Short Note';
+      }
+      if (resourceFilter === 'papers') {
+        return (
+          item.materialType === 'Past Paper' ||
+          item.materialType === 'Marking Scheme' ||
+          item.materialType === 'Assignment'
+        );
+      }
+      if (resourceFilter === 'live') return false;
+      return true;
+    });
+  }, [displayedStudyMaterials, resourceSubject, resourceFilter]);
+
+  const filteredOnlineClasses = useMemo(() => {
+    return displayedOnlineClasses.filter((sess) => {
+      if (resourceSubject !== 'All' && sess.subject !== resourceSubject) return false;
+      return true;
+    });
+  }, [displayedOnlineClasses, resourceSubject]);
 
   const filteredCourses = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -99,12 +161,24 @@ export function GuestWebsite({
 
   const topNavItems: { id: string; label: string; icon: string; href: string }[] = [
     { id: 'overview', label: 'Overview', icon: 'bi-house-door', href: '#overview' },
-    { id: 'courses', label: 'A/L & O/L Classes', icon: 'bi-journal-bookmark', href: '#courses' },
+    { id: 'courses', label: 'Classes', icon: 'bi-journal-bookmark', href: '#courses' },
+    { id: 'resources', label: 'Tutes & Videos', icon: 'bi-collection-play', href: '#resources' },
     { id: 'timetable', label: 'Timetable', icon: 'bi-calendar3-week', href: '#timetable' },
-    { id: 'results', label: 'Results', icon: 'bi-trophy', href: '#results' },
     { id: 'faculty', label: 'Teachers', icon: 'bi-person-workspace', href: '#faculty' },
     { id: 'admissions', label: 'Admissions', icon: 'bi-envelope-paper', href: '#admissions' },
   ];
+
+  const handleCopySessionInvite = async (session: OnlineClassSession) => {
+    try {
+      await navigator.clipboard.writeText(
+        `${session.title}\nPlatform: ${session.platform}\nDate: ${session.sessionDate} (${session.startTime})\nJoin Link: ${session.meetingUrl}${session.meetingId ? `\nMeeting ID: ${session.meetingId}` : ''}${session.passcode ? `\nPasscode: ${session.passcode}` : ''}`,
+      );
+      setCopiedSessionId(session.id);
+      setTimeout(() => setCopiedSessionId((prev) => (prev === session.id ? null : prev)), 2000);
+    } catch {
+      // Ignore clipboard error
+    }
+  };
 
   const handleEnrollClick = (courseId: string) => {
     setSelectedCourseModal(null);
@@ -238,11 +312,11 @@ export function GuestWebsite({
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => (isAdmin ? onOpenAdminPortal() : onOpenLogin('admin'))}
+              onClick={() => (isTeacher ? onOpenTeacherPortal() : onOpenLogin('teacher'))}
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <i className="bi bi-shield-lock text-blue-700" aria-hidden="true" />
-              <span>Admin</span>
+              <i className="bi bi-easel2 text-blue-700" aria-hidden="true" />
+              <span>Teacher</span>
             </button>
             <button
               type="button"
@@ -293,7 +367,7 @@ export function GuestWebsite({
                 );
               })}
             </nav>
-            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
+            <div className="pt-3 border-t border-slate-100 grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -301,10 +375,22 @@ export function GuestWebsite({
                   if (user) onOpenStudentPortal();
                   else onOpenLogin('student');
                 }}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
               >
                 <i className="bi bi-person-badge" aria-hidden="true" />
-                <span>{user ? 'Open Student Portal' : 'Student Portal Login'}</span>
+                <span>Student</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (isTeacher) onOpenTeacherPortal();
+                  else onOpenLogin('teacher');
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+              >
+                <i className="bi bi-easel2" aria-hidden="true" />
+                <span>Teacher</span>
               </button>
               <button
                 type="button"
@@ -313,10 +399,10 @@ export function GuestWebsite({
                   if (isAdmin) onOpenAdminPortal();
                   else onOpenLogin('admin');
                 }}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
               >
                 <i className="bi bi-shield-lock" aria-hidden="true" />
-                <span>{isAdmin ? 'Open Admin Portal' : 'Admin Portal Login'}</span>
+                <span>Admin</span>
               </button>
             </div>
           </div>
@@ -365,11 +451,19 @@ export function GuestWebsite({
                       </button>
                       <button
                         type="button"
+                        onClick={() => (isTeacher ? onOpenTeacherPortal() : onOpenLogin('teacher'))}
+                        className="inline-flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-amber-300 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <i className="bi bi-easel2 text-sm" aria-hidden="true" />
+                        <span>Teacher Portal</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => (isAdmin ? onOpenAdminPortal() : onOpenLogin('admin'))}
                         className="inline-flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-blue-300 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <i className="bi bi-shield-lock text-sm" aria-hidden="true" />
-                        <span>Admin Portal</span>
+                        <span>Admin</span>
                       </button>
                     </div>
 
@@ -691,17 +785,341 @@ export function GuestWebsite({
             )}
           </section>
 
-          {/* 02. Interactive Weekly Timetable */}
-          <section id="timetable" className="bg-white border-y border-slate-200">
+          {/* 02. Teacher-Published Tutes, Recorded Videos & Live Zoom / Teams Classes */}
+          <section id="resources" className="bg-white border-t border-slate-200">
+            <div className="max-w-6xl mx-auto px-6 py-16 space-y-10">
+              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+                <div className="max-w-2xl">
+                  <p className="text-xs font-semibold text-blue-700 mb-2 flex items-center gap-1.5">
+                    <i className="bi bi-collection-play-fill" aria-hidden="true" />
+                    <span>02. Study Tutes, Recorded Videos &amp; Live Online Classes</span>
+                  </p>
+                  <h2 className="font-display text-3xl font-bold tracking-tight text-slate-900 text-balance">
+                    Download A/L &amp; O/L tutes, watch lesson videos &amp; join Zoom / Teams
+                  </h2>
+                  <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+                    Updated directly from the TutionFirst Teacher Dashboard—access free preview
+                    tutes, past paper marking schemes, recorded video classes, and upcoming live
+                    Zoom &amp; Microsoft Teams links.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <select
+                    value={resourceSubject}
+                    onChange={(e) => setResourceSubject(e.target.value as 'All' | CourseSubject)}
+                    aria-label="Filter resources by subject"
+                    className="px-3 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-blue-700"
+                  >
+                    <option value="All">All A/L &amp; O/L Subjects</option>
+                    {COURSE_SUBJECTS.map((subj) => (
+                      <option key={subj} value={subj}>
+                        {subj}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={() => (isTeacher ? onOpenTeacherPortal() : onOpenLogin('teacher'))}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <i className="bi bi-cloud-arrow-up" aria-hidden="true" />
+                    <span>Teachers: Publish Material</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Filter Segmented Control */}
+              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto w-fit max-w-full">
+                {(
+                  [
+                    { id: 'all', label: 'All Resources', icon: 'bi-grid' },
+                    { id: 'videos', label: 'Video Lessons', icon: 'bi-play-btn' },
+                    { id: 'tutes', label: 'Tutes & Notes', icon: 'bi-file-earmark-richtext' },
+                    { id: 'papers', label: 'Past Papers', icon: 'bi-journal-check' },
+                    { id: 'live', label: 'Zoom / Teams Live', icon: 'bi-camera-video' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setResourceFilter(tab.id)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      resourceFilter === tab.id
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <i className={`bi ${tab.icon}`} aria-hidden="true" />
+                    <span>{tab.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Tutes, Videos & Past Papers Grid */}
+              {resourceFilter !== 'live' && (
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="font-display text-base font-bold text-slate-900">
+                      Published Tutes &amp; Recorded Video Lessons ({filteredMaterials.length})
+                    </h3>
+                    <span className="text-xs text-slate-500">
+                      Click any video to watch inline or download tutes
+                    </span>
+                  </div>
+
+                  {filteredMaterials.length === 0 ? (
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-10 text-center">
+                      <p className="text-sm font-semibold text-slate-800 mb-1">
+                        No materials found for this subject filter
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        Switch to All Subjects to browse all available Sri Lankan A/L &amp; O/L
+                        tutes and recorded video lessons.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {filteredMaterials.map((mat) => {
+                        const isVideo = mat.materialType === 'Video Lesson';
+                        return (
+                          <article
+                            key={mat.id}
+                            className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col justify-between hover:border-blue-300 hover:shadow-md transition-all"
+                          >
+                            <div>
+                              {/* Clean Typographic Media Header */}
+                              {isVideo ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedMaterialModal(mat)}
+                                  className="w-full aspect-video bg-[#0B162C] bg-academic-grid text-white p-5 flex flex-col justify-between text-left group cursor-pointer border-b border-slate-800"
+                                >
+                                  <div className="flex items-center justify-between text-xs text-slate-300">
+                                    <span className="font-mono font-semibold text-amber-300">
+                                      {mat.courseCode} · {mat.subject}
+                                    </span>
+                                    {mat.durationOrPages && (
+                                      <span className="font-mono tabular-nums">
+                                        {mat.durationOrPages}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div className="flex items-center gap-3.5 my-2">
+                                    <span className="w-12 h-12 rounded-full bg-blue-600 group-hover:bg-blue-500 text-white flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                                      <i className="bi bi-play-fill text-2xl ml-0.5" aria-hidden="true" />
+                                    </span>
+                                    <p className="text-xs text-slate-200 line-clamp-2 leading-relaxed">
+                                      {mat.unitTopic}
+                                    </p>
+                                  </div>
+
+                                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                                    <span>Recorded Video Lesson</span>
+                                    <span className="text-blue-300 font-semibold group-hover:underline">
+                                      Play Video
+                                    </span>
+                                  </div>
+                                </button>
+                              ) : (
+                                <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800">
+                                    <i
+                                      className={`bi ${getMaterialTypeIcon(mat.materialType)} text-blue-700 text-sm`}
+                                      aria-hidden="true"
+                                    />
+                                    <span>{mat.materialType}</span>
+                                  </span>
+                                  <span className="font-mono text-xs text-slate-500">
+                                    {mat.durationOrPages || mat.courseCode}
+                                  </span>
+                                </div>
+                              )}
+
+                              <div className="p-5">
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 mb-1.5">
+                                  <i
+                                    className={`bi ${getSubjectIcon(mat.subject)} text-blue-700`}
+                                    aria-hidden="true"
+                                  />
+                                  <span className="font-semibold text-slate-800">
+                                    {mat.subject}
+                                  </span>
+                                  <span aria-hidden="true">·</span>
+                                  <span>{mat.gradeLevel}</span>
+                                </div>
+
+                                <h4 className="font-display text-base font-bold text-slate-900 leading-snug mb-1.5">
+                                  {mat.title}
+                                </h4>
+                                <p className="text-xs text-slate-500 mb-3">
+                                  {mat.unitTopic} · {mat.teacherName}
+                                </p>
+                                <p className="text-xs text-slate-600 leading-relaxed">
+                                  {mat.description}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedMaterialModal(mat)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                              >
+                                <i
+                                  className={`bi ${isVideo ? 'bi-play-btn-fill' : 'bi-book-half'}`}
+                                  aria-hidden="true"
+                                />
+                                <span>{isVideo ? 'Watch Lesson' : 'Read Tute'}</span>
+                              </button>
+
+                              <div className="flex items-center gap-2">
+                                {mat.tuteContent && (
+                                  <button
+                                    type="button"
+                                    onClick={() => downloadTuteAsFile(mat)}
+                                    className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-blue-700 cursor-pointer"
+                                  >
+                                    <i className="bi bi-download" aria-hidden="true" />
+                                    <span>Download</span>
+                                  </button>
+                                )}
+                                {!isVideo && mat.resourceUrl && (
+                                  <a
+                                    href={mat.resourceUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline"
+                                  >
+                                    <span>Open PDF</span>
+                                    <i className="bi bi-box-arrow-up-right" aria-hidden="true" />
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Upcoming Live Zoom & Microsoft Teams Online Classes */}
+              {(resourceFilter === 'all' || resourceFilter === 'live') && (
+                <div className="pt-4 border-t border-slate-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <h3 className="font-display text-base font-bold text-slate-900 flex items-center gap-2">
+                      <i className="bi bi-camera-video-fill text-blue-700" aria-hidden="true" />
+                      <span>
+                        Upcoming Live Online Classes — Zoom &amp; Microsoft Teams (
+                        {filteredOnlineClasses.length})
+                      </span>
+                    </h3>
+                    <span className="text-xs text-slate-500">
+                      Scheduled by teachers · Sri Lanka Standard Time (SLST)
+                    </span>
+                  </div>
+
+                  {filteredOnlineClasses.length === 0 ? (
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
+                      No upcoming live Zoom or Microsoft Teams classes for this subject filter.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      {filteredOnlineClasses.map((sess) => (
+                        <div
+                          key={sess.id}
+                          className="bg-slate-50/70 border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-4"
+                        >
+                          <div>
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 mb-2">
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
+                                <i
+                                  className={`bi ${
+                                    sess.platform === 'Zoom'
+                                      ? 'bi-camera-video-fill text-blue-600'
+                                      : 'bi-microsoft-teams text-indigo-600'
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                                <span>{sess.platform}</span>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-mono text-slate-700">{sess.courseCode}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{sess.sessionType}</span>
+                              </span>
+                              <span
+                                className={`font-semibold ${
+                                  sess.status === 'live' ? 'text-red-700' : 'text-blue-700'
+                                }`}
+                              >
+                                {sess.status === 'live' ? 'Live Now' : sess.sessionDate}
+                              </span>
+                            </div>
+
+                            <h4 className="font-display text-base font-bold text-slate-900 mb-1">
+                              {sess.title}
+                            </h4>
+                            <p className="text-xs text-slate-600 mb-2">
+                              {sess.teacherName} · {sess.startTime}
+                            </p>
+                            {sess.description && (
+                              <p className="text-xs text-slate-600 leading-relaxed">
+                                {sess.description}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                            <div className="text-[11px] font-mono text-slate-500 space-x-2">
+                              {sess.meetingId && <span>ID: {sess.meetingId}</span>}
+                              {sess.passcode && <span>Pass: {sess.passcode}</span>}
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleCopySessionInvite(sess)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg cursor-pointer"
+                              >
+                                <i className="bi bi-clipboard" aria-hidden="true" />
+                                <span>{copiedSessionId === sess.id ? 'Copied' : 'Copy ID'}</span>
+                              </button>
+                              <a
+                                href={sess.meetingUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg whitespace-nowrap"
+                              >
+                                <i className="bi bi-box-arrow-up-right" aria-hidden="true" />
+                                <span>Join {sess.platform === 'Zoom' ? 'Zoom' : 'Teams'}</span>
+                              </a>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* 03. Interactive Weekly Timetable */}
+          <section id="timetable" className="bg-[#F6F8FB] border-y border-slate-200">
             <div className="max-w-6xl mx-auto px-6 py-16">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
                 <div>
                   <p className="text-xs font-semibold text-blue-700 mb-2 flex items-center gap-1.5">
                     <i className="bi bi-calendar3-week-fill" aria-hidden="true" />
-                    <span>02. Live Campus &amp; Online Timetable</span>
+                    <span>03. Weekly Hall &amp; Online Timetable</span>
                   </p>
                   <h2 className="font-display text-3xl font-bold tracking-tight text-slate-900 text-balance">
-                    Weekly lecture, lab studio &amp; clinic schedule
+                    Weekly A/L &amp; O/L theory, revision &amp; paper class schedule
                   </h2>
                 </div>
 
@@ -769,14 +1187,14 @@ export function GuestWebsite({
             </div>
           </section>
 
-          {/* 03. Academic Results, Distinction Rates & Official Notices */}
+          {/* 04. Academic Results, Distinction Rates & Official Notices */}
           <section id="results" className="max-w-6xl mx-auto px-6 py-16">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
               <div className="lg:col-span-7 space-y-8">
                 <div>
                   <p className="text-xs font-semibold text-blue-700 mb-2 flex items-center gap-1.5">
                     <i className="bi bi-trophy-fill" aria-hidden="true" />
-                    <span>03. Verified Academic Outcomes</span>
+                    <span>04. Verified Academic Outcomes</span>
                   </p>
                   <h2 className="font-display text-3xl font-bold tracking-tight text-slate-900 text-balance mb-3">
                     Subject distinction benchmarks &amp; alumni placements
@@ -877,14 +1295,14 @@ export function GuestWebsite({
             </div>
           </section>
 
-          {/* 04. Teaching Panel */}
+          {/* 05. Teaching Panel */}
           <section id="faculty" className="bg-white border-t border-slate-200">
             <div className="max-w-6xl mx-auto px-6 py-16">
               <div>
                 <div className="max-w-2xl mb-10">
                   <p className="text-xs font-semibold text-blue-700 mb-2 flex items-center gap-1.5">
                     <i className="bi bi-person-workspace" aria-hidden="true" />
-                    <span>04. A/L &amp; O/L Teaching Panel</span>
+                    <span>05. A/L &amp; O/L Teaching Panel</span>
                   </p>
                   <h2 className="font-display text-3xl font-bold tracking-tight text-slate-900 text-balance">
                     Dedicated Sri Lankan tuition teachers with weekly paper clinics
@@ -923,7 +1341,7 @@ export function GuestWebsite({
             </div>
           </section>
 
-          {/* 05. Admissions Inquiry & Portal Access Directory */}
+          {/* 06. Admissions Inquiry & Portal Access Directory */}
           <section id="admissions" className="bg-[#0B162C] text-white border-t border-slate-800">
             <div className="max-w-6xl mx-auto px-6 py-16">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
@@ -931,7 +1349,7 @@ export function GuestWebsite({
                 <div className="lg:col-span-7">
                   <p className="text-xs font-semibold text-amber-300 mb-2 flex items-center gap-1.5">
                     <i className="bi bi-envelope-paper-fill" aria-hidden="true" />
-                    <span>05. Admissions &amp; Counseling Desk</span>
+                    <span>06. Admissions &amp; Counseling Desk</span>
                   </p>
                   <h2 className="font-display text-3xl font-bold tracking-tight text-white text-balance mb-3">
                     Request a placement assessment or course consultation
@@ -1108,22 +1526,44 @@ export function GuestWebsite({
                       </button>
                     </div>
 
-                    <div className="border border-slate-700 rounded-xl p-6 bg-slate-900/60">
-                      <div className="flex items-center gap-2.5 text-amber-300 mb-2">
+                    <div className="border border-slate-700 rounded-xl p-5 bg-slate-900/60">
+                      <div className="flex items-center gap-2.5 text-emerald-300 mb-1.5">
+                        <i className="bi bi-easel2-fill text-base" aria-hidden="true" />
+                        <span className="text-xs font-semibold">Teacher Dashboard Access</span>
+                      </div>
+                      <h3 className="font-display text-base font-bold text-white mb-1.5">
+                        Update Courses, Zoom / Teams &amp; Upload Tutes
+                      </h3>
+                      <p className="text-xs text-slate-300 leading-relaxed mb-4">
+                        Teachers sign in to update A/L &amp; O/L classes, schedule Zoom or Microsoft
+                        Teams sessions, and upload Tutes &amp; Videos straight to this Guest Page.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => (isTeacher ? onOpenTeacherPortal() : onOpenLogin('teacher'))}
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-500 transition-colors cursor-pointer"
+                      >
+                        <i className="bi bi-easel2" aria-hidden="true" />
+                        <span>Open Teacher Dashboard</span>
+                      </button>
+                    </div>
+
+                    <div className="border border-slate-700 rounded-xl p-5 bg-slate-900/60">
+                      <div className="flex items-center gap-2.5 text-amber-300 mb-1.5">
                         <i className="bi bi-shield-lock-fill text-base" aria-hidden="true" />
                         <span className="text-xs font-semibold">Administration Console</span>
                       </div>
-                      <h3 className="font-display text-lg font-bold text-white mb-2">
+                      <h3 className="font-display text-base font-bold text-white mb-1.5">
                         TutionFirst Admin Portal
                       </h3>
-                      <p className="text-xs text-slate-300 leading-relaxed mb-5">
-                        Publish and edit courses, issue student login credentials, generate monthly
-                        fee invoices, reconcile payments, and manage admission inquiries.
+                      <p className="text-xs text-slate-300 leading-relaxed mb-4">
+                        Manage A/L &amp; O/L courses, issue student and teacher credentials,
+                        reconcile monthly fee payments, and track attendance.
                       </p>
                       <button
                         type="button"
                         onClick={() => (isAdmin ? onOpenAdminPortal() : onOpenLogin('admin'))}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white border border-slate-600 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white border border-slate-600 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
                       >
                         <i className="bi bi-key-fill" aria-hidden="true" />
                         <span>Open Admin Portal Login</span>
@@ -1158,14 +1598,14 @@ export function GuestWebsite({
               <i className="bi bi-mortarboard-fill text-blue-700 text-sm" aria-hidden="true" />
               <span className="font-display text-sm font-bold text-slate-900">TutionFirst</span>
               <span aria-hidden="true">·</span>
-              <span>Official Institute Web Portal</span>
+              <span>Sri Lanka G.C.E. A/L &amp; O/L Institute</span>
             </div>
             <div className="flex flex-wrap items-center gap-5">
               <a href="#courses" className="hover:text-slate-900 transition-colors">
-                Courses
+                Classes
               </a>
-              <a href="#timetable" className="hover:text-slate-900 transition-colors">
-                Timetable
+              <a href="#resources" className="hover:text-slate-900 transition-colors">
+                Tutes &amp; Videos
               </a>
               <button
                 type="button"
@@ -1173,6 +1613,13 @@ export function GuestWebsite({
                 className="hover:text-slate-900 transition-colors cursor-pointer"
               >
                 Student Portal
+              </button>
+              <button
+                type="button"
+                onClick={() => (isTeacher ? onOpenTeacherPortal() : onOpenLogin('teacher'))}
+                className="hover:text-slate-900 transition-colors cursor-pointer"
+              >
+                Teacher Portal
               </button>
               <button
                 type="button"
@@ -1304,6 +1751,109 @@ export function GuestWebsite({
                 >
                   <i className="bi bi-credit-card-2-front" aria-hidden="true" />
                   <span>Enroll &amp; Pay ({formatLkr(selectedCourseModal.monthlyFee)}/mo)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Guest Video Player & Tute Reader Modal */}
+      {selectedMaterialModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="guest-material-modal-title"
+        >
+          <div className="bg-white border border-slate-200 rounded-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="px-6 py-4 bg-[#0B162C] text-white flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-mono text-amber-300 mb-1">
+                  {selectedMaterialModal.materialType} · {selectedMaterialModal.courseCode} ·{' '}
+                  {selectedMaterialModal.subject}
+                </p>
+                <h2 id="guest-material-modal-title" className="font-display text-lg font-bold">
+                  {selectedMaterialModal.title}
+                </h2>
+                <p className="text-xs text-slate-300 mt-0.5">
+                  {selectedMaterialModal.teacherName} · {selectedMaterialModal.unitTopic}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedMaterialModal(null)}
+                aria-label="Close material preview"
+                className="p-1.5 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <i className="bi bi-x-lg text-sm" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              {extractYouTubeEmbedUrl(selectedMaterialModal.resourceUrl) && (
+                <div className="aspect-video rounded-lg overflow-hidden bg-slate-950 border border-slate-200">
+                  <iframe
+                    src={extractYouTubeEmbedUrl(selectedMaterialModal.resourceUrl) || undefined}
+                    title={selectedMaterialModal.title}
+                    className="w-full h-full"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+              )}
+
+              <p className="text-sm text-slate-700 leading-relaxed">
+                {selectedMaterialModal.description}
+              </p>
+
+              {selectedMaterialModal.tuteContent && (
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-5">
+                  <p className="text-xs font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
+                    <i className="bi bi-file-earmark-text text-blue-700" aria-hidden="true" />
+                    <span>Tute Study Notes &amp; Practice Exercises</span>
+                  </p>
+                  <pre className="text-xs font-mono text-slate-800 whitespace-pre-wrap leading-relaxed">
+                    {selectedMaterialModal.tuteContent}
+                  </pre>
+                </div>
+              )}
+
+              <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedMaterialModal.tuteContent && (
+                    <button
+                      type="button"
+                      onClick={() => downloadTuteAsFile(selectedMaterialModal)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+                    >
+                      <i className="bi bi-download" aria-hidden="true" />
+                      <span>Download Tute</span>
+                    </button>
+                  )}
+                  {selectedMaterialModal.resourceUrl && (
+                    <a
+                      href={selectedMaterialModal.resourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                    >
+                      <i className="bi bi-box-arrow-up-right" aria-hidden="true" />
+                      <span>
+                        {selectedMaterialModal.materialType === 'Video Lesson'
+                          ? 'Open Video Link'
+                          : 'Open External PDF / Link'}
+                      </span>
+                    </a>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedMaterialModal(null)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                >
+                  Close
                 </button>
               </div>
             </div>

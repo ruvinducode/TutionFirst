@@ -678,3 +678,350 @@ export const STUDENT_TESTIMONIALS = [
     outcome: 'Achieved 9 As at G.C.E. O/L Examination (Colombo)',
   },
 ];
+
+export function getMaterialTypeIcon(type: string): string {
+  switch (type) {
+    case 'Video Lesson':
+      return 'bi-play-btn-fill';
+    case 'Tute':
+      return 'bi-file-earmark-richtext';
+    case 'Past Paper':
+      return 'bi-journal-check';
+    case 'Marking Scheme':
+      return 'bi-check2-square';
+    case 'Short Note':
+      return 'bi-sticky';
+    case 'Assignment':
+      return 'bi-clipboard2-check';
+    default:
+      return 'bi-file-earmark-text';
+  }
+}
+
+export function extractYouTubeEmbedUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+    let videoId: string | null = null;
+    if (host === 'youtu.be') {
+      videoId = parsed.pathname.slice(1).split('/')[0] || null;
+    } else if (host === 'youtube.com' || host === 'm.youtube.com') {
+      if (parsed.pathname === '/watch') {
+        videoId = parsed.searchParams.get('v');
+      } else if (parsed.pathname.startsWith('/embed/')) {
+        videoId = parsed.pathname.split('/embed/')[1]?.split('/')[0] || null;
+      } else if (parsed.pathname.startsWith('/shorts/')) {
+        videoId = parsed.pathname.split('/shorts/')[1]?.split('/')[0] || null;
+      }
+    }
+    if (videoId && /^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
+      return `https://www.youtube.com/embed/${videoId}`;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function downloadTuteAsFile(material: {
+  title: string;
+  courseCode: string;
+  subject: string;
+  unitTopic: string;
+  gradeLevel: string;
+  teacherName: string;
+  description: string;
+  tuteContent: string;
+  fileName: string;
+}): void {
+  const safeBase =
+    (material.fileName || `${material.courseCode}_${material.title}`)
+      .replace(/[^a-zA-Z0-9._\-]+/g, '_')
+      .slice(0, 80) || 'TutionFirst_Tute';
+  const finalName = safeBase.endsWith('.txt') ? safeBase : `${safeBase}.txt`;
+
+  const body = [
+    '====================================================================',
+    'TUTIONFIRST SRI LANKA — OFFICIAL G.C.E. A/L & O/L STUDY MATERIAL',
+    '====================================================================',
+    `Title       : ${material.title}`,
+    `Subject     : ${material.subject} (${material.courseCode})`,
+    `Level       : ${material.gradeLevel}`,
+    `Unit / Topic: ${material.unitTopic}`,
+    `Teacher     : ${material.teacherName}`,
+    '--------------------------------------------------------------------',
+    '',
+    'OVERVIEW:',
+    material.description,
+    '',
+    '--------------------------------------------------------------------',
+    'STUDY NOTES & PRACTICE EXERCISES:',
+    '--------------------------------------------------------------------',
+    material.tuteContent || 'Refer to the attached resource link for complete PDF diagrams and worksheets.',
+    '',
+    '====================================================================',
+    'Published via TutionFirst Sri Lanka Teacher Dashboard',
+  ].join('\n');
+
+  const blob = new Blob([body], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = finalName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function getUpcomingDateIso(daysAhead: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + daysAhead);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export const DEFAULT_ONLINE_CLASSES: {
+  id: string;
+  courseId: string;
+  courseCode: string;
+  subject: Course['subject'];
+  title: string;
+  teacherUid: string;
+  teacherName: string;
+  platform: 'Zoom' | 'Microsoft Teams';
+  meetingUrl: string;
+  meetingId: string;
+  passcode: string;
+  sessionDate: string;
+  startTime: string;
+  sessionType: 'Theory Class' | 'Revision' | 'Paper Discussion' | 'Q&A Clinic';
+  description: string;
+  visibility: 'public' | 'students';
+  status: 'scheduled' | 'live' | 'completed' | 'cancelled';
+}[] = [
+  {
+    id: 'cls_zoom_cmt_integration',
+    courseId: 'cmt_2026',
+    courseCode: 'CMT-2026',
+    subject: 'Combined Maths',
+    title: 'Pure Maths: Integration by Parts & Past Paper Essay Clinic',
+    teacherUid: 'sample_teacher',
+    teacherName: 'Mr. Aravinda Perera',
+    platform: 'Zoom',
+    meetingUrl: 'https://zoom.us/j/84291045512',
+    meetingId: '842 9104 5512',
+    passcode: 'TF2026CM',
+    sessionDate: getUpcomingDateIso(1),
+    startTime: '06:30 PM – 08:30 PM SLST',
+    sessionType: 'Paper Discussion',
+    description:
+      'Step-by-step discussion of 2019–2024 G.C.E. A/L Combined Maths Pure Paper Part B Integration questions with full marking scheme breakdowns.',
+    visibility: 'public',
+    status: 'scheduled',
+  },
+  {
+    id: 'cls_teams_phy_mechanics',
+    courseId: 'phy_2026',
+    courseCode: 'PHY-2026',
+    subject: 'Physics',
+    title: 'A/L Physics: Rotational Motion & Rotational Energy MCQ Speed Drill',
+    teacherUid: 'sample_teacher',
+    teacherName: 'Mr. Kasun Wijesinghe',
+    platform: 'Microsoft Teams',
+    meetingUrl: 'https://teams.microsoft.com/l/meetup-join/tutionfirst-phy-2026',
+    meetingId: 'TF-PHY-2026',
+    passcode: 'PHY882',
+    sessionDate: getUpcomingDateIso(2),
+    startTime: '07:00 PM – 09:00 PM SLST',
+    sessionType: 'Revision',
+    description:
+      'Live Microsoft Teams interactive whiteboard class covering torque, moment of inertia, and 25 timed A/L Physics MCQ tricks.',
+    visibility: 'public',
+    status: 'scheduled',
+  },
+  {
+    id: 'cls_zoom_chm_organic',
+    courseId: 'chm_2026',
+    courseCode: 'CHM-2026',
+    subject: 'Chemistry',
+    title: 'A/L Chemistry: Organic Conversion Roadmaps (Aldehydes & Amines)',
+    teacherUid: 'sample_teacher',
+    teacherName: 'Ms. Kavitha Ramanathan',
+    platform: 'Zoom',
+    meetingUrl: 'https://zoom.us/j/91532074811',
+    meetingId: '915 3207 4811',
+    passcode: 'CHEM26',
+    sessionDate: getUpcomingDateIso(3),
+    startTime: '05:30 PM – 07:30 PM SLST',
+    sessionType: 'Theory Class',
+    description:
+      'Complete multi-step organic synthesis chains aligned with the NIE syllabus, plus live Q&A on structured essay marking criteria.',
+    visibility: 'public',
+    status: 'scheduled',
+  },
+  {
+    id: 'cls_teams_olm_geometry',
+    courseId: 'olm_2026',
+    courseCode: 'OLM-2026',
+    subject: 'O/L Mathematics',
+    title: 'G.C.E. O/L Mathematics: Circle Theorems & Geometry Rider Workshop',
+    teacherUid: 'sample_teacher',
+    teacherName: 'Mr. Thisara Gunasekara',
+    platform: 'Microsoft Teams',
+    meetingUrl: 'https://teams.microsoft.com/l/meetup-join/tutionfirst-olm-2026',
+    meetingId: 'TF-OLM-11',
+    passcode: 'OLM9A',
+    sessionDate: getUpcomingDateIso(4),
+    startTime: '04:30 PM – 06:15 PM SLST',
+    sessionType: 'Q&A Clinic',
+    description:
+      'Guided Grade 10 & 11 O/L revision tackling cyclic quadrilaterals, tangent-chord theorems, and full-mark geometric proofs.',
+    visibility: 'public',
+    status: 'scheduled',
+  },
+];
+
+export const DEFAULT_STUDY_MATERIALS: {
+  id: string;
+  courseId: string;
+  courseCode: string;
+  subject: Course['subject'];
+  title: string;
+  materialType: 'Tute' | 'Video Lesson' | 'Past Paper' | 'Marking Scheme' | 'Short Note' | 'Assignment';
+  unitTopic: string;
+  gradeLevel: string;
+  teacherUid: string;
+  teacherName: string;
+  description: string;
+  resourceUrl: string;
+  tuteContent: string;
+  fileName: string;
+  durationOrPages: string;
+  visibility: 'public' | 'students';
+}[] = [
+  {
+    id: 'mat_tute_cmt_unit4',
+    courseId: 'cmt_2026',
+    courseCode: 'CMT-2026',
+    subject: 'Combined Maths',
+    title: 'Unit 04 Tute: Relative Velocity & Projectile Motion Mastery Pack',
+    materialType: 'Tute',
+    unitTopic: 'Applied Maths · Kinematics & Projectiles',
+    gradeLevel: 'G.C.E. A/L (Grade 12–13)',
+    teacherUid: 'sample_teacher',
+    teacherName: 'Mr. Aravinda Perera',
+    description:
+      'Complete NIE-aligned theory tute with vector triangle diagrams, velocity-time graph shortcuts, and 20 graded G.C.E. A/L past paper exercises.',
+    resourceUrl: '',
+    tuteContent:
+      'KEY CONCEPTS — RELATIVE VELOCITY & PROJECTILES\n\n1. Relative Velocity Vector Equation:\n   V(A,B) = V(A,E) - V(B,E)\n   Always draw a labelled north-east vector triangle and apply Sine/Cosine rules before resolving components.\n\n2. Projectile Motion (Launch speed u, angle alpha):\n   - Horizontal component: u_x = u cos(alpha) (constant)\n   - Vertical component: u_y = u sin(alpha) - g t\n   - Time of flight: T = (2 u sin alpha) / g\n   - Maximum height: H = (u^2 sin^2 alpha) / (2g)\n   - Horizontal range: R = (u^2 sin 2alpha) / g\n\n3. Practice Questions (2020–2024 Exam Standard):\n   Q1. A ship P sails due North at 12 km/h while ship Q sails N 30° E at 20 km/h. Find the velocity of Q relative to P and the shortest distance if Q is initially 5 km due West of P.\n   Q2. A particle is projected from point O on level ground with speed 28 m/s to clear a vertical wall 10 m high at a horizontal distance of 32 m. Determine the two possible angles of projection.',
+    fileName: 'CMT2026_Unit04_Projectiles_Tute.txt',
+    durationOrPages: '16 pages',
+    visibility: 'public',
+  },
+  {
+    id: 'mat_video_phy_fields',
+    courseId: 'phy_2026',
+    courseCode: 'PHY-2026',
+    subject: 'Physics',
+    title: 'Video Lesson: Electrostatic Fields, Gauss Law & Capacitor Networks',
+    materialType: 'Video Lesson',
+    unitTopic: 'Unit 06 · Electric Fields',
+    gradeLevel: 'G.C.E. A/L (Grade 12–13)',
+    teacherUid: 'sample_teacher',
+    teacherName: 'Mr. Kasun Wijesinghe',
+    description:
+      'Full recorded seminar lesson explaining Coulomb force vectors, equipotential surfaces, and fast capacitor network reduction for A/L Physics Paper I & II.',
+    resourceUrl: 'https://www.youtube.com/watch?v=x1-SibwIPM4',
+    tuteContent:
+      'VIDEO LESSON TIMESTAMPS & FORMULA SHEET:\n- 00:00 Coulomb Law & Permittivity of Free Space\n- 14:20 Electric Field Intensity vs Electric Potential Graphs\n- 28:40 Gauss Law for Spherical Shells\n- 39:15 Series & Parallel Capacitor Energy Redistribution\n\nKey Formulas:\nE = F / q = (1 / 4pi epsilon_0) * (Q / r^2)\nV = (1 / 4pi epsilon_0) * (Q / r)\nC = Q / V = epsilon_0 A / d\nStored Energy U = 1/2 C V^2',
+    fileName: 'PHY2026_Electric_Fields_Notes.txt',
+    durationOrPages: '52 min',
+    visibility: 'public',
+  },
+  {
+    id: 'mat_tute_chm_organic',
+    courseId: 'chm_2026',
+    courseCode: 'CHM-2026',
+    subject: 'Chemistry',
+    title: 'Organic Chemistry Master Conversion Chart & Reagent Short Note',
+    materialType: 'Short Note',
+    unitTopic: 'Units 07–10 · Organic Conversions',
+    gradeLevel: 'G.C.E. A/L (Grade 12–13)',
+    teacherUid: 'sample_teacher',
+    teacherName: 'Ms. Kavitha Ramanathan',
+    description:
+      'High-yield summary of every G.C.E. A/L Chemistry reagent, catalyst, temperature condition, and distinguishing laboratory test for alcohols, carbonyls, and amines.',
+    resourceUrl: '',
+    tuteContent:
+      'ESSENTIAL A/L ORGANIC CHEMISTRY REAGENTS:\n\n1. Alkene -> Alcohol:\n   - Conc. H2SO4 followed by H2O / warm (Markovnikov addition)\n   - Dil. H2SO4 / HgSO4 (for alkynes -> carbonyls)\n\n2. Primary Alcohol -> Aldehyde:\n   - PCC in CH2Cl2 (stops strictly at aldehyde; prevents over-oxidation)\n\n3. Primary Alcohol -> Carboxylic Acid:\n   - Acidified K2Cr2O7 (H+ / heat) or Acidified KMnO4 (H+ / heat)\n\n4. Distinguishing Tests:\n   - Tollens Reagent [Ag(NH3)2]+: Silver mirror with Aldehydes (negative with Ketones)\n   - 2,4-DNP (Brady Reagent): Yellow/Orange precipitate with both Aldehydes & Ketones\n   - Lucas Reagent (Anhydrous ZnCl2 / Conc. HCl): Immediate turbidity with 3° alcohols, 5 min with 2°, no room-temp reaction with 1°.',
+    fileName: 'CHM2026_Organic_Conversion_ShortNote.txt',
+    durationOrPages: '8 pages',
+    visibility: 'public',
+  },
+  {
+    id: 'mat_video_ict_python',
+    courseId: 'ict_2026',
+    courseCode: 'ICT-2026',
+    subject: 'ICT',
+    title: 'Video Lesson: Python File Handling, Loops & SQL Queries for A/L ICT',
+    materialType: 'Video Lesson',
+    unitTopic: 'Unit 09 · Programming & Databases',
+    gradeLevel: 'G.C.E. A/L (Grade 12–13)',
+    teacherUid: 'sample_teacher',
+    teacherName: 'Mr. Nuwan Bandara',
+    description:
+      'Hands-on walkthrough of past paper Python coding questions, tracing flowcharts, and writing normalized SQL SELECT/JOIN queries.',
+    resourceUrl: 'https://www.youtube.com/watch?v=kqtD5dpn9C8',
+    tuteContent:
+      'A/L ICT PYTHON & SQL EXAM CHECKLIST:\n1. Always close file handles or use `with open("marks.txt", "r") as f:`.\n2. Remember Python indexing starts at 0 and slicing `s[1:4]` excludes index 4.\n3. SQL Exam Queries: SELECT, WHERE, GROUP BY, HAVING, ORDER BY, INNER JOIN.\n4. Normal Forms: 1NF (atomic values), 2NF (no partial dependency), 3NF (no transitive dependency).',
+    fileName: 'ICT2026_Python_SQL_Summary.txt',
+    durationOrPages: '44 min',
+    visibility: 'public',
+  },
+  {
+    id: 'mat_paper_olm_2025',
+    courseId: 'olm_2026',
+    courseCode: 'OLM-2026',
+    subject: 'O/L Mathematics',
+    title: 'G.C.E. O/L Mathematics Model Paper 03 & Official Marking Scheme',
+    materialType: 'Past Paper',
+    unitTopic: 'Full Syllabus · Paper I & II',
+    gradeLevel: 'G.C.E. O/L (Grade 10–11)',
+    teacherUid: 'sample_teacher',
+    teacherName: 'Mr. Thisara Gunasekara',
+    description:
+      'Timed 2-hour O/L Mathematics model paper covering Percentages, Logarithms, Quadratic Equations, Probability, Trigonometry, and Circle Geometry with full step marks.',
+    resourceUrl: '',
+    tuteContent:
+      'G.C.E. O/L MATHEMATICS — MODEL PAPER 03 (PART B HIGHLIGHTS)\nTime Allowed: 2 Hours | Total Marks: 100\n\nQuestion 1 (Percentages & Compound Interest):\nA trader borrows Rs. 150,000 at 12% annual compound interest for 2 years. Calculate the total interest payable at the end of the 2nd year.\n[Marking Scheme: Year 1 interest = Rs. 18,000 (2 marks); Year 2 principal = Rs. 168,000 (1 mark); Year 2 interest = Rs. 20,160 (2 marks); Total interest = Rs. 38,160 (2 marks)]\n\nQuestion 2 (Quadratic Graphs & Turning Point):\nSketch y = x^2 - 4x - 5 for -2 <= x <= 6. State the coordinates of the minimum turning point and roots where y = 0.\n[Marking Scheme: Axis of symmetry x = 2; Minimum point (2, -9); Roots x = -1 and x = 5]',
+    fileName: 'OLM2026_ModelPaper03_MarkingScheme.txt',
+    durationOrPages: '12 pages',
+    visibility: 'public',
+  },
+  {
+    id: 'mat_tute_bio_genetics',
+    courseId: 'bio_2026',
+    courseCode: 'BIO-2026',
+    subject: 'Biology',
+    title: 'A/L Biology Unit 07 Tute: Molecular Biology & Recombinant DNA',
+    materialType: 'Tute',
+    unitTopic: 'Unit 07 · Molecular Biology',
+    gradeLevel: 'G.C.E. A/L (Grade 12–13)',
+    teacherUid: 'sample_teacher',
+    teacherName: 'Ms. Dilini Senanayake',
+    description:
+      'NIE Resource Book line-by-line tute on DNA replication enzymes, transcription, translation, PCR cycles, and essay-point keywords.',
+    resourceUrl: '',
+    tuteContent:
+      'G.C.E. A/L BIOLOGY — MOLECULAR BIOLOGY ESSAY KEYWORDS (NIE RESOURCE BOOK)\n\n1. DNA Replication Enzymes:\n   - Helicase: Unwinds DNA double helix by breaking hydrogen bonds.\n   - Topoisomerase: Relieves supercoiling strain ahead of the replication fork.\n   - Primase: Synthesizes short RNA primer.\n   - DNA Polymerase III: Adds deoxyribonucleotides in 5\' -> 3\' direction.\n   - DNA Ligase: Joins Okazaki fragments on the lagging strand via phosphodiester bonds.\n\n2. Polymerase Chain Reaction (PCR) Steps:\n   - Denaturation (~94–95 °C)\n   - Annealing (~50–65 °C, primers bind)\n   - Extension (~72 °C, Taq DNA polymerase synthesizes new strands)',
+    fileName: 'BIO2026_Unit07_Molecular_Biology_Tute.txt',
+    durationOrPages: '14 pages',
+    visibility: 'public',
+  },
+];

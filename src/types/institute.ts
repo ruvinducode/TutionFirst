@@ -24,6 +24,18 @@ export type InviteStatus = 'issued' | 'claimed' | 'revoked';
 export type InquiryStatus = 'new' | 'contacted' | 'enrolled';
 export type AttendanceStatus = 'present' | 'late' | 'absent' | 'excused';
 export type AttendanceMarkerRole = 'student' | 'admin';
+export type TeacherStatus = 'active' | 'inactive';
+export type OnlinePlatform = 'Zoom' | 'Microsoft Teams';
+export type OnlineSessionType = 'Theory Class' | 'Revision' | 'Paper Discussion' | 'Q&A Clinic';
+export type OnlineSessionStatus = 'scheduled' | 'live' | 'completed' | 'cancelled';
+export type ResourceVisibility = 'public' | 'students';
+export type MaterialType =
+  | 'Tute'
+  | 'Video Lesson'
+  | 'Past Paper'
+  | 'Marking Scheme'
+  | 'Short Note'
+  | 'Assignment';
 
 export const COURSE_SUBJECTS: CourseSubject[] = [
   'Combined Maths',
@@ -54,15 +66,35 @@ export const ATTENDANCE_STATUSES: AttendanceStatus[] = [
   'excused',
 ];
 
+export const ONLINE_PLATFORMS: OnlinePlatform[] = ['Zoom', 'Microsoft Teams'];
+
+export const ONLINE_SESSION_TYPES: OnlineSessionType[] = [
+  'Theory Class',
+  'Revision',
+  'Paper Discussion',
+  'Q&A Clinic',
+];
+
+export const MATERIAL_TYPES: MaterialType[] = [
+  'Tute',
+  'Video Lesson',
+  'Past Paper',
+  'Marking Scheme',
+  'Short Note',
+  'Assignment',
+];
+
 // Validation constants synchronized verbatim with firebase-blueprint.json & firestore.rules
 export const SCHEMA_PATTERNS = {
   id: /^[a-zA-Z0-9_\-]+$/,
   courseCode: /^[A-Z]{2,5}-[0-9]{3,4}$/,
   rollNumber: /^TF-[0-9]{4}-[0-9]{4}$/,
   portalPasscode: /^[A-Z0-9\-]+$/,
+  teacherInviteCode: /^TCH-[0-9]{4}-[A-Z0-9]{4,8}$/,
   receiptNumber: /^RCP-[0-9]{4}-[A-Z0-9]{4,8}$/,
   cardLast4: /^([0-9]{4})?$/,
   isoDate: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+  httpsUrl: /^https:\/\/.*$/,
 } as const;
 
 export const SCHEMA_LIMITS = {
@@ -80,6 +112,19 @@ export const SCHEMA_LIMITS = {
   announcementBodyMax: 800,
   inquiryMessageMax: 600,
   remarksMax: 240,
+  qualificationsMax: 200,
+  sessionTitleMax: 140,
+  meetingUrlMax: 500,
+  meetingIdMax: 60,
+  meetingPasscodeMax: 40,
+  startTimeMax: 40,
+  sessionDescriptionMax: 500,
+  materialTitleMax: 140,
+  unitTopicMax: 100,
+  materialDescriptionMax: 600,
+  tuteContentMax: 6000,
+  fileNameMax: 140,
+  durationOrPagesMax: 40,
 } as const;
 
 export interface AdminRole {
@@ -89,6 +134,74 @@ export interface AdminRole {
   fullName: string;
   designation: string;
   createdAt?: Timestamp | null;
+}
+
+export interface TeacherProfile {
+  id: string;
+  uid: string;
+  email: string;
+  fullName: string;
+  subject: CourseSubject;
+  qualifications: string;
+  inviteCode: string;
+  status: TeacherStatus;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface TeacherInvite {
+  id: string;
+  inviteCode: string;
+  teacherEmail: string;
+  teacherName: string;
+  subject: CourseSubject;
+  status: InviteStatus;
+  claimedByUid: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface OnlineClassSession {
+  id: string;
+  courseId: string;
+  courseCode: string;
+  subject: CourseSubject;
+  title: string;
+  teacherUid: string;
+  teacherName: string;
+  platform: OnlinePlatform;
+  meetingUrl: string;
+  meetingId: string;
+  passcode: string;
+  sessionDate: string;
+  startTime: string;
+  sessionType: OnlineSessionType;
+  description: string;
+  visibility: ResourceVisibility;
+  status: OnlineSessionStatus;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface StudyMaterial {
+  id: string;
+  courseId: string;
+  courseCode: string;
+  subject: CourseSubject;
+  title: string;
+  materialType: MaterialType;
+  unitTopic: string;
+  gradeLevel: string;
+  teacherUid: string;
+  teacherName: string;
+  description: string;
+  resourceUrl: string;
+  tuteContent: string;
+  fileName: string;
+  durationOrPages: string;
+  visibility: ResourceVisibility;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
 }
 
 export interface Course {
@@ -210,5 +323,5 @@ export interface AttendanceRecord {
   updatedAt?: Timestamp | null;
 }
 
-export type AppView = 'guest' | 'login' | 'student' | 'admin';
-export type PortalLoginTarget = 'student' | 'admin';
+export type AppView = 'guest' | 'login' | 'student' | 'teacher' | 'admin';
+export type PortalLoginTarget = 'student' | 'teacher' | 'admin';

@@ -14,7 +14,12 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
-import { DEFAULT_ANNOUNCEMENTS, DEFAULT_CATALOG_COURSES } from '../data/catalogDefaults';
+import {
+  DEFAULT_ANNOUNCEMENTS,
+  DEFAULT_CATALOG_COURSES,
+  DEFAULT_ONLINE_CLASSES,
+  DEFAULT_STUDY_MATERIALS,
+} from '../data/catalogDefaults';
 import type {
   AdminRole,
   AdmissionInquiry,
@@ -22,14 +27,20 @@ import type {
   AttendanceRecord,
   AttendanceStatus,
   Course,
+  CourseSubject,
   CredentialInvite,
   Enrollment,
   FeePayment,
   InquiryStatus,
+  OnlineClassSession,
   PaymentMethod,
   PaymentStatus,
   StudentProfile,
   StudentStatus,
+  StudyMaterial,
+  TeacherInvite,
+  TeacherProfile,
+  TeacherStatus,
 } from '../types/institute';
 import { SCHEMA_LIMITS, SCHEMA_PATTERNS } from '../types/institute';
 
@@ -951,5 +962,514 @@ export async function deleteAttendanceAdmin(attendanceId: string): Promise<void>
     await deleteDoc(doc(db, 'attendance', attendanceId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// ============================================================================
+// Teachers Registry & Invites
+// ============================================================================
+
+export function generateTeacherInviteCode(): string {
+  const year = new Date().getFullYear();
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  for (let i = 0; i < 6; i += 1) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `TCH-${year}-${suffix}`;
+}
+
+export async function fetchTeacherProfile(uid: string): Promise<TeacherProfile | null> {
+  const path = `teachers/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'teachers', uid));
+    if (!snap.exists()) return null;
+    return { id: snap.id, ...(snap.data() as Omit<TeacherProfile, 'id'>) };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function checkIsActiveTeacherUser(uid: string): Promise<boolean> {
+  try {
+    const profile = await fetchTeacherProfile(uid);
+    return Boolean(profile && profile.status === 'active');
+  } catch {
+    return false;
+  }
+}
+
+export async function ensureTeacherProfile(params: {
+  uid: string;
+  email: string;
+  fullName: string;
+  isAdmin: boolean;
+  inviteCode?: string;
+}): Promise<TeacherProfile | null> {
+  const existing = await fetchTeacherProfile(params.uid);
+  if (existing) {
+    return existing.status === 'active' || params.isAdmin ? existing : null;
+  }
+
+  const normalizedEmail = params.email.trim().toLowerCase();
+
+  // If Admin, automatically provision a Teacher Profile so Admins can immediately use the Teacher Dashboard
+  if (params.isAdmin) {
+    const safeName =
+      params.fullName.trim().length >= 2
+        ? params.fullName.trim().slice(0, SCHEMA_LIMITS.fullNameMax)
+        : 'TutionFirst Teacher';
+    const path = `teachers/${params.uid}`;
+    try {
+      await setDoc(doc(db, 'teachers', params.uid), {
+        uid: params.uid,
+        email: normalizedEmail.slice(0, SCHEMA_LIMITS.emailMax),
+        fullName: safeName,
+        subject: 'Combined Maths' as CourseSubject,
+        qualifications: 'G.C.E. A/L & O/L Tuition Teacher · TutionFirst Sri Lanka',
+        inviteCode: '',
+        status: 'active' as TeacherStatus,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return await fetchTeacherProfile(params.uid);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  }
+
+  // Otherwise check for an issued TeacherInvite matching this email (and optional passed invite code)
+  let matchedInvite: TeacherInvite | null = null;
+  const cleanCode = params.inviteCode?.trim().toUpperCase() || '';
+
+  try {
+    if (cleanCode && SCHEMA_PATTERNS.teacherInviteCode.test(cleanCode)) {
+      const codeSnap = await getDoc(doc(db, 'teacherInvites', cleanCode));
+      if (codeSnap.exists()) {
+        const data = { id: codeSnap.id, ...(codeSnap.data() as Omit<TeacherInvite, 'id'>) };
+        if (data.status === 'issued' && data.teacherEmail.toLowerCase() === normalizedEmail) {
+          matchedInvite = data;
+        }
+      }
+    }
+
+    if (!matchedInvite) {
+      const q = query(
+        collection(db, 'teacherInvites'),
+        where('teacherEmail', '==', normalizedEmail),
+        limit(5),
+      );
+      const snap = await getDocs(q);
+      const issued = snap.docs.find((d) => d.data().status === 'issued');
+      if (issued) {
+        matchedInvite = { id: issued.id, ...(issued.data() as Omit<TeacherInvite, 'id'>) };
+      }
+    }
+  } catch {
+    return null;
+  }
+
+  if (!matchedInvite) {
+    return null;
+  }
+
+  const path = `teachers/${params.uid}`;
+  try {
+    const safeName =
+      matchedInvite.teacherName.trim().length >= 2
+        ? matchedInvite.teacherName.trim().slice(0, SCHEMA_LIMITS.fullNameMax)
+        : params.fullName.trim().slice(0, SCHEMA_LIMITS.fullNameMax) || 'TutionFirst Teacher';
+
+    await setDoc(doc(db, 'teachers', params.uid), {
+      uid: params.uid,
+      email: normalizedEmail.slice(0, SCHEMA_LIMITS.emailMax),
+      fullName: safeName,
+      subject: matchedInvite.subject,
+      qualifications: `G.C.E. A/L & O/L ${matchedInvite.subject} Teacher`,
+      inviteCode: matchedInvite.inviteCode,
+      status: 'active' as TeacherStatus,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    await updateDoc(doc(db, 'teacherInvites', matchedInvite.id), {
+      status: 'claimed',
+      claimedByUid: params.uid,
+      updatedAt: serverTimestamp(),
+    });
+
+    return await fetchTeacherProfile(params.uid);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateTeacherSelfProfile(
+  uid: string,
+  updates: { fullName: string; subject: CourseSubject; qualifications: string },
+): Promise<void> {
+  const path = `teachers/${uid}`;
+  try {
+    await updateDoc(doc(db, 'teachers', uid), {
+      fullName: updates.fullName.trim().slice(0, SCHEMA_LIMITS.fullNameMax),
+      subject: updates.subject,
+      qualifications: updates.qualifications.trim().slice(0, SCHEMA_LIMITS.qualificationsMax),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function fetchAllTeachersAdmin(): Promise<TeacherProfile[]> {
+  const path = 'teachers';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(100)));
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<TeacherProfile, 'id'>) }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function updateTeacherStatusAdmin(uid: string, status: TeacherStatus): Promise<void> {
+  const path = `teachers/${uid}`;
+  try {
+    await updateDoc(doc(db, 'teachers', uid), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function fetchTeacherInvitesAdmin(): Promise<TeacherInvite[]> {
+  const path = 'teacherInvites';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(100)));
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<TeacherInvite, 'id'>) }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createTeacherInviteAdmin(input: {
+  teacherName: string;
+  teacherEmail: string;
+  subject: CourseSubject;
+  inviteCode?: string;
+}): Promise<TeacherInvite> {
+  const inviteCode = (
+    input.inviteCode?.trim().toUpperCase() || generateTeacherInviteCode()
+  ).slice(0, 32);
+
+  if (!SCHEMA_PATTERNS.teacherInviteCode.test(inviteCode)) {
+    throw new Error('Teacher code must follow format TCH-2026-AB12CD.');
+  }
+
+  const path = `teacherInvites/${inviteCode}`;
+  try {
+    const payload = {
+      inviteCode,
+      teacherEmail: input.teacherEmail.trim().toLowerCase().slice(0, SCHEMA_LIMITS.emailMax),
+      teacherName: input.teacherName.trim().slice(0, SCHEMA_LIMITS.fullNameMax),
+      subject: input.subject,
+      status: 'issued' as const,
+      claimedByUid: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    await setDoc(doc(db, 'teacherInvites', inviteCode), payload);
+    return {
+      id: inviteCode,
+      ...payload,
+      createdAt: null,
+      updatedAt: null,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function revokeTeacherInviteAdmin(inviteId: string): Promise<void> {
+  const path = `teacherInvites/${inviteId}`;
+  try {
+    await updateDoc(doc(db, 'teacherInvites', inviteId), {
+      status: 'revoked',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+// ============================================================================
+// Live Online Classes (Zoom & Microsoft Teams)
+// ============================================================================
+
+function sortOnlineClasses(sessions: OnlineClassSession[]): OnlineClassSession[] {
+  return [...sessions].sort((a, b) => {
+    if (a.status === 'live' && b.status !== 'live') return -1;
+    if (b.status === 'live' && a.status !== 'live') return 1;
+    if (a.sessionDate !== b.sessionDate) return a.sessionDate.localeCompare(b.sessionDate);
+    return a.startTime.localeCompare(b.startTime);
+  });
+}
+
+export async function fetchPublicOnlineClasses(): Promise<OnlineClassSession[]> {
+  const path = 'onlineClasses';
+  try {
+    const q = query(collection(db, path), where('visibility', '==', 'public'), limit(60));
+    const snap = await getDocs(q);
+    return sortOnlineClasses(
+      snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<OnlineClassSession, 'id'>) })),
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchAllOnlineClassesSignedIn(): Promise<OnlineClassSession[]> {
+  const path = 'onlineClasses';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(100)));
+    return sortOnlineClasses(
+      snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<OnlineClassSession, 'id'>) })),
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveOnlineClassSession(
+  sessionId: string | null,
+  input: Omit<OnlineClassSession, 'id' | 'createdAt' | 'updatedAt'>,
+): Promise<string> {
+  const cleanUrl = input.meetingUrl.trim().slice(0, SCHEMA_LIMITS.meetingUrlMax);
+  if (!SCHEMA_PATTERNS.httpsUrl.test(cleanUrl)) {
+    throw new Error('Meeting link must be a valid https:// Zoom or Microsoft Teams URL.');
+  }
+  if (!SCHEMA_PATTERNS.isoDate.test(input.sessionDate.trim())) {
+    throw new Error('Session date must be in YYYY-MM-DD format.');
+  }
+  const cleanCode = input.courseCode.trim().toUpperCase().slice(0, SCHEMA_LIMITS.courseCodeMax);
+  if (!SCHEMA_PATTERNS.courseCode.test(cleanCode)) {
+    throw new Error('Course code must follow format like CMT-2026.');
+  }
+
+  const id = sessionId ? sanitizeId(sessionId) : sanitizeId(`cls_${Date.now()}`);
+  const path = `onlineClasses/${id}`;
+  const ref = doc(db, 'onlineClasses', id);
+
+  try {
+    const existingSnap = sessionId ? await getDoc(ref) : null;
+    const basePayload = {
+      courseId: sanitizeId(input.courseId),
+      courseCode: cleanCode,
+      subject: input.subject,
+      title: input.title.trim().slice(0, SCHEMA_LIMITS.sessionTitleMax),
+      teacherUid: sanitizeId(input.teacherUid),
+      teacherName: input.teacherName.trim().slice(0, SCHEMA_LIMITS.instructorNameMax),
+      platform: input.platform,
+      meetingUrl: cleanUrl,
+      meetingId: input.meetingId.trim().slice(0, SCHEMA_LIMITS.meetingIdMax),
+      passcode: input.passcode.trim().slice(0, SCHEMA_LIMITS.meetingPasscodeMax),
+      sessionDate: input.sessionDate.trim(),
+      startTime: input.startTime.trim().slice(0, SCHEMA_LIMITS.startTimeMax),
+      sessionType: input.sessionType,
+      description: input.description.trim().slice(0, SCHEMA_LIMITS.sessionDescriptionMax),
+      visibility: input.visibility,
+      status: input.status,
+      updatedAt: serverTimestamp(),
+    };
+
+    if (existingSnap && existingSnap.exists()) {
+      const { teacherUid: _ignored, ...updatePayload } = basePayload;
+      void _ignored;
+      await updateDoc(ref, updatePayload);
+    } else {
+      await setDoc(ref, {
+        ...basePayload,
+        createdAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, existingOrWriteOp(Boolean(sessionId)), path);
+  }
+}
+
+export async function deleteOnlineClassSession(sessionId: string): Promise<void> {
+  const path = `onlineClasses/${sessionId}`;
+  try {
+    await deleteDoc(doc(db, 'onlineClasses', sessionId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// ============================================================================
+// Study Materials (Tutes, Videos, Past Papers, Marking Schemes, Short Notes)
+// ============================================================================
+
+function sortStudyMaterialsNewestFirst(items: StudyMaterial[]): StudyMaterial[] {
+  return [...items].sort((a, b) => {
+    const aMs = a.updatedAt?.toMillis?.() ?? a.createdAt?.toMillis?.() ?? 0;
+    const bMs = b.updatedAt?.toMillis?.() ?? b.createdAt?.toMillis?.() ?? 0;
+    if (aMs !== bMs) return bMs - aMs;
+    return a.title.localeCompare(b.title);
+  });
+}
+
+export async function fetchPublicStudyMaterials(): Promise<StudyMaterial[]> {
+  const path = 'studyMaterials';
+  try {
+    const q = query(collection(db, path), where('visibility', '==', 'public'), limit(80));
+    const snap = await getDocs(q);
+    return sortStudyMaterialsNewestFirst(
+      snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StudyMaterial, 'id'>) })),
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchAllStudyMaterialsSignedIn(): Promise<StudyMaterial[]> {
+  const path = 'studyMaterials';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(120)));
+    return sortStudyMaterialsNewestFirst(
+      snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StudyMaterial, 'id'>) })),
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveStudyMaterial(
+  materialId: string | null,
+  input: Omit<StudyMaterial, 'id' | 'createdAt' | 'updatedAt'>,
+): Promise<string> {
+  const cleanUrl = input.resourceUrl.trim().slice(0, SCHEMA_LIMITS.meetingUrlMax);
+  if (cleanUrl && !SCHEMA_PATTERNS.httpsUrl.test(cleanUrl)) {
+    throw new Error('Resource / Video link must start with https:// (e.g., YouTube or Google Drive URL).');
+  }
+  const cleanCode = input.courseCode.trim().toUpperCase().slice(0, SCHEMA_LIMITS.courseCodeMax);
+  if (!SCHEMA_PATTERNS.courseCode.test(cleanCode)) {
+    throw new Error('Course code must follow format like CMT-2026.');
+  }
+
+  const id = materialId ? sanitizeId(materialId) : sanitizeId(`mat_${Date.now()}`);
+  const path = `studyMaterials/${id}`;
+  const ref = doc(db, 'studyMaterials', id);
+
+  try {
+    const existingSnap = materialId ? await getDoc(ref) : null;
+    const basePayload = {
+      courseId: sanitizeId(input.courseId),
+      courseCode: cleanCode,
+      subject: input.subject,
+      title: input.title.trim().slice(0, SCHEMA_LIMITS.materialTitleMax),
+      materialType: input.materialType,
+      unitTopic: input.unitTopic.trim().slice(0, SCHEMA_LIMITS.unitTopicMax),
+      gradeLevel: input.gradeLevel.trim().slice(0, SCHEMA_LIMITS.gradeLevelMax),
+      teacherUid: sanitizeId(input.teacherUid),
+      teacherName: input.teacherName.trim().slice(0, SCHEMA_LIMITS.instructorNameMax),
+      description: input.description.trim().slice(0, SCHEMA_LIMITS.materialDescriptionMax),
+      resourceUrl: cleanUrl,
+      tuteContent: input.tuteContent.trim().slice(0, SCHEMA_LIMITS.tuteContentMax),
+      fileName: input.fileName.trim().slice(0, SCHEMA_LIMITS.fileNameMax),
+      durationOrPages: input.durationOrPages.trim().slice(0, SCHEMA_LIMITS.durationOrPagesMax),
+      visibility: input.visibility,
+      updatedAt: serverTimestamp(),
+    };
+
+    if (existingSnap && existingSnap.exists()) {
+      const { teacherUid: _ignored, ...updatePayload } = basePayload;
+      void _ignored;
+      await updateDoc(ref, updatePayload);
+    } else {
+      await setDoc(ref, {
+        ...basePayload,
+        createdAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, existingOrWriteOp(Boolean(materialId)), path);
+  }
+}
+
+export async function deleteStudyMaterial(materialId: string): Promise<void> {
+  const path = `studyMaterials/${materialId}`;
+  try {
+    await deleteDoc(doc(db, 'studyMaterials', materialId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function seedTeacherStarterResources(
+  teacherUid: string,
+  fallbackTeacherName: string,
+): Promise<number> {
+  const path = 'studyMaterials';
+  try {
+    const batch = writeBatch(db);
+    let count = 0;
+
+    for (const cls of DEFAULT_ONLINE_CLASSES) {
+      const ref = doc(db, 'onlineClasses', cls.id);
+      batch.set(ref, {
+        courseId: cls.courseId,
+        courseCode: cls.courseCode,
+        subject: cls.subject,
+        title: cls.title,
+        teacherUid: sanitizeId(teacherUid),
+        teacherName: cls.teacherName || fallbackTeacherName,
+        platform: cls.platform,
+        meetingUrl: cls.meetingUrl,
+        meetingId: cls.meetingId,
+        passcode: cls.passcode,
+        sessionDate: cls.sessionDate,
+        startTime: cls.startTime,
+        sessionType: cls.sessionType,
+        description: cls.description,
+        visibility: cls.visibility,
+        status: cls.status,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      count += 1;
+    }
+
+    for (const mat of DEFAULT_STUDY_MATERIALS) {
+      const ref = doc(db, 'studyMaterials', mat.id);
+      batch.set(ref, {
+        courseId: mat.courseId,
+        courseCode: mat.courseCode,
+        subject: mat.subject,
+        title: mat.title,
+        materialType: mat.materialType,
+        unitTopic: mat.unitTopic,
+        gradeLevel: mat.gradeLevel,
+        teacherUid: sanitizeId(teacherUid),
+        teacherName: mat.teacherName || fallbackTeacherName,
+        description: mat.description,
+        resourceUrl: mat.resourceUrl,
+        tuteContent: mat.tuteContent,
+        fileName: mat.fileName,
+        durationOrPages: mat.durationOrPages,
+        visibility: mat.visibility,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      count += 1;
+    }
+
+    await batch.commit();
+    return count;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }

@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
+  downloadTuteAsFile,
   formatLkr,
+  getMaterialTypeIcon,
   getSubjectIcon,
   getSubjectSyllabus,
   WEEKLY_TIMETABLE_SLOTS,
@@ -26,8 +28,10 @@ import type {
   CourseSubject,
   Enrollment,
   FeePayment,
+  OnlineClassSession,
   PaymentMethod,
   StudentProfile,
+  StudyMaterial,
 } from '../types/institute';
 import { COURSE_SUBJECTS } from '../types/institute';
 import { LeftSidebar, type SidebarActionItem, type SidebarNavItem } from './LeftSidebar';
@@ -46,12 +50,16 @@ type StudentTab =
 interface StudentPortalProps {
   user: User;
   isAdmin: boolean;
+  isTeacher: boolean;
   courses: Course[];
+  onlineClasses: OnlineClassSession[];
+  studyMaterials: StudyMaterial[];
   preselectedCourseId: string | null;
   pendingRollNumber?: string;
   pendingPasscode?: string;
   onClearPreselectedCourse: () => void;
   onGoToGuest: () => void;
+  onGoToTeacher: () => void;
   onGoToAdmin: () => void;
   onSignOut: () => Promise<void>;
 }
@@ -59,12 +67,16 @@ interface StudentPortalProps {
 export function StudentPortal({
   user,
   isAdmin,
+  isTeacher,
   courses,
+  onlineClasses,
+  studyMaterials,
   preselectedCourseId,
   pendingRollNumber,
   pendingPasscode,
   onClearPreselectedCourse,
   onGoToGuest,
+  onGoToTeacher,
   onGoToAdmin,
   onSignOut,
 }: StudentPortalProps) {
@@ -266,6 +278,17 @@ export function StudentPortal({
       icon: 'bi-globe2',
       onClick: onGoToGuest,
     },
+    ...(isTeacher || isAdmin
+      ? [
+          {
+            id: 'teacher',
+            label: 'Teacher Dashboard',
+            icon: 'bi-easel2',
+            tone: 'primary' as const,
+            onClick: onGoToTeacher,
+          },
+        ]
+      : []),
     ...(isAdmin
       ? [
           {
@@ -1052,12 +1075,127 @@ export function StudentPortal({
                 <div className="space-y-6">
                   <div>
                     <h2 className="font-display text-xl font-bold text-slate-900 mb-1">
-                      Syllabus Checklists &amp; Study Packets
+                      Teacher Tutes, Videos, Live Online Classes &amp; Syllabus Checklists
                     </h2>
                     <p className="text-sm text-slate-600">
-                      Check off completed modules and revision guides for your enrolled subjects.
+                      Access live Zoom/Teams sessions, downloadable Tutes, recorded lessons, and
+                      curriculum revision guides published by TutionFirst teachers.
                     </p>
                   </div>
+
+                  {/* Live Zoom & Teams Online Classes from Teachers */}
+                  {onlineClasses.length > 0 && (
+                    <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <h3 className="font-display text-sm font-bold text-slate-900 flex items-center gap-2">
+                          <i className="bi bi-camera-video-fill text-blue-700" aria-hidden="true" />
+                          <span>Scheduled Zoom &amp; Microsoft Teams Classes ({onlineClasses.length})</span>
+                        </h3>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {onlineClasses.slice(0, 6).map((session) => (
+                          <div
+                            key={session.id}
+                            className="p-4 bg-slate-50 border border-slate-200 rounded-lg flex flex-col justify-between gap-3"
+                          >
+                            <div>
+                              <div className="flex items-center justify-between gap-2 text-xs mb-1">
+                                <span className="font-semibold text-blue-700">
+                                  {session.platform} · {session.sessionType}
+                                </span>
+                                <span className="font-mono text-slate-500">
+                                  {session.sessionDate} · {session.startTime}
+                                </span>
+                              </div>
+                              <p className="text-sm font-bold text-slate-900">{session.title}</p>
+                              <p className="text-xs text-slate-600 mt-0.5">
+                                {session.teacherName} · {session.subject}
+                                {session.courseCode ? ` (${session.courseCode})` : ''}
+                              </p>
+                              {session.meetingId && (
+                                <p className="text-[11px] font-mono text-slate-500 mt-1">
+                                  ID: {session.meetingId}
+                                  {session.passcode ? ` · Pass: ${session.passcode}` : ''}
+                                </p>
+                              )}
+                            </div>
+                            <a
+                              href={session.meetingUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors"
+                            >
+                              <i className="bi bi-box-arrow-up-right" aria-hidden="true" />
+                              <span>Join via {session.platform}</span>
+                            </a>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Published Tutes, Past Papers & Video Lessons */}
+                  {studyMaterials.length > 0 && (
+                    <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+                      <h3 className="font-display text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <i className="bi bi-collection-play-fill text-blue-700" aria-hidden="true" />
+                        <span>Teacher Tutes, Past Papers &amp; Video Lessons ({studyMaterials.length})</span>
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {studyMaterials.slice(0, 8).map((mat) => (
+                          <div
+                            key={mat.id}
+                            className="p-4 bg-slate-50 border border-slate-200 rounded-lg flex flex-col justify-between gap-3"
+                          >
+                            <div>
+                              <div className="flex items-center justify-between gap-2 text-xs mb-1">
+                                <span className="inline-flex items-center gap-1.5 font-semibold text-blue-700">
+                                  <i
+                                    className={`bi ${getMaterialTypeIcon(mat.materialType)}`}
+                                    aria-hidden="true"
+                                  />
+                                  <span>{mat.materialType}</span>
+                                </span>
+                                <span className="font-mono text-slate-500">{mat.subject}</span>
+                              </div>
+                              <p className="text-sm font-bold text-slate-900">{mat.title}</p>
+                              <p className="text-xs text-slate-600 mt-1 line-clamp-2">
+                                {mat.description}
+                              </p>
+                              <p className="text-[11px] text-slate-500 mt-1">
+                                {mat.teacherName} · {mat.gradeLevel}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {mat.resourceUrl && (
+                                <a
+                                  href={mat.resourceUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-md"
+                                >
+                                  <i className="bi bi-box-arrow-up-right" aria-hidden="true" />
+                                  <span>
+                                    {mat.materialType === 'Video Lesson' ? 'Watch Video' : 'Open Link'}
+                                  </span>
+                                </a>
+                              )}
+                              {mat.tuteContent && (
+                                <button
+                                  type="button"
+                                  onClick={() => downloadTuteAsFile(mat)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-md cursor-pointer"
+                                >
+                                  <i className="bi bi-download" aria-hidden="true" />
+                                  <span>Download Tute</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {enrolledCourseObjects.length === 0 ? (
                     <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">

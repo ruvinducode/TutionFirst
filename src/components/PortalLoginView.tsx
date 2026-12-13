@@ -12,13 +12,16 @@ interface PortalLoginViewProps {
   initialTarget: PortalLoginTarget;
   user: User | null;
   isAdmin: boolean;
+  isTeacher: boolean;
   onBackToGuest: () => void;
   onGoogleSignIn: (
     target: PortalLoginTarget,
-    rollNumber?: string,
+    codeOrRoll?: string,
     passcode?: string,
   ) => Promise<void>;
+  onClaimTeacherAccess: (inviteCode?: string) => Promise<void>;
   onEnterStudentPortal: () => void;
+  onEnterTeacherPortal: () => void;
   onEnterAdminPortal: () => void;
   onSignOut: () => Promise<void>;
 }
@@ -27,9 +30,12 @@ export function PortalLoginView({
   initialTarget,
   user,
   isAdmin,
+  isTeacher,
   onBackToGuest,
   onGoogleSignIn,
+  onClaimTeacherAccess,
   onEnterStudentPortal,
+  onEnterTeacherPortal,
   onEnterAdminPortal,
   onSignOut,
 }: PortalLoginViewProps) {
@@ -40,6 +46,7 @@ export function PortalLoginView({
   const [password, setPassword] = useState('');
   const [rollNumber, setRollNumber] = useState('');
   const [passcode, setPasscode] = useState('');
+  const [teacherInviteCode, setTeacherInviteCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
@@ -51,6 +58,16 @@ export function PortalLoginView({
       icon: 'bi-person-badge',
       onClick: () => {
         setTarget('student');
+        setErrorMsg(null);
+      },
+    },
+    {
+      id: 'teacher',
+      label: 'Teacher Dashboard Login',
+      icon: 'bi-easel2',
+      onClick: () => {
+        setTarget('teacher');
+        setAuthMode('signin');
         setErrorMsg(null);
       },
     },
@@ -93,10 +110,28 @@ export function PortalLoginView({
     setInfoMsg(null);
     setLoading(true);
     try {
-      await onGoogleSignIn(target, rollNumber.trim() || undefined, passcode.trim() || undefined);
+      if (target === 'teacher') {
+        await onGoogleSignIn('teacher', teacherInviteCode.trim() || undefined);
+      } else {
+        await onGoogleSignIn(target, rollNumber.trim() || undefined, passcode.trim() || undefined);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to complete Google sign-in.';
       setErrorMsg(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleActivateTeacherWhileSignedIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setLoading(true);
+    try {
+      await onClaimTeacherAccess(teacherInviteCode.trim() || undefined);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to activate Teacher Dashboard.');
     } finally {
       setLoading(false);
     }
@@ -123,6 +158,8 @@ export function PortalLoginView({
         await signInWithEmailAndPassword(auth, email.trim(), password);
         if (target === 'admin') {
           onEnterAdminPortal();
+        } else if (target === 'teacher') {
+          await onClaimTeacherAccess(teacherInviteCode.trim() || undefined);
         } else {
           onEnterStudentPortal();
         }
@@ -149,6 +186,13 @@ export function PortalLoginView({
     }
   };
 
+  const portalHeading =
+    target === 'admin'
+      ? 'Admin Portal Authentication'
+      : target === 'teacher'
+        ? 'Teacher Dashboard Authentication'
+        : 'Student Portal Authentication';
+
   return (
     <div className="min-h-screen bg-[#F6F8FB] flex">
       {/* Unified Left Menu Bar */}
@@ -163,11 +207,15 @@ export function PortalLoginView({
             ? {
                 name: user.displayName || 'Signed In User',
                 subtitle: user.email || '',
-                meta: isAdmin ? 'Administrator Verified' : 'Student Verified',
+                meta: isAdmin
+                  ? 'Administrator & Teacher Verified'
+                  : isTeacher
+                    ? 'A/L & O/L Teacher Verified'
+                    : 'Student Verified',
               }
             : {
                 name: 'Single Sign-On Ready',
-                subtitle: 'Student & Admin Gate',
+                subtitle: 'Student, Teacher & Admin Gate',
                 meta: 'Firebase Auth Protected',
               }
         }
@@ -192,7 +240,7 @@ export function PortalLoginView({
               <span className="text-slate-400 hidden sm:inline">Portal Login</span>
               <span className="text-slate-300 hidden sm:inline">/</span>
               <h1 className="font-display font-semibold text-slate-900 truncate">
-                {target === 'admin' ? 'Admin Portal Authentication' : 'Student Portal Authentication'}
+                {portalHeading}
               </h1>
             </div>
           </div>
@@ -217,46 +265,57 @@ export function PortalLoginView({
                   <span>TutionFirst Identity &amp; Access</span>
                 </p>
                 <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-balance mb-4">
-                  Secure portal access for learners &amp; faculty admins
+                  Secure access for students, A/L &amp; O/L teachers &amp; admins
                 </h2>
-                <p className="text-sm text-slate-300 leading-relaxed mb-8">
-                  Choose between the Student Portal and Admin Portal to manage course enrollments,
-                  online tuition payments, timetables, and institute rosters.
+                <p className="text-sm text-slate-300 leading-relaxed mb-7">
+                  Sign in to manage G.C.E. A/L &amp; O/L courses, schedule Zoom &amp; Microsoft
+                  Teams live classes, publish Tutes &amp; video lessons to the Guest Page, or pay
+                  monthly class fees.
                 </p>
 
-                <div className="space-y-5 border-t border-slate-800 pt-6">
+                <div className="space-y-4 border-t border-slate-800 pt-5">
                   <div>
-                    <div className="flex items-center gap-2 text-sm font-semibold text-white mb-1.5">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-white mb-1">
                       <i className="bi bi-person-badge-fill text-blue-400" aria-hidden="true" />
                       <span>Student Portal Credentials</span>
                     </div>
                     <p className="text-xs text-slate-300 leading-relaxed">
-                      Sign in with Google using your registered email. If the Registrar issued you
-                      a Roll Number (e.g., <span className="font-mono text-white">TF-2026-1042</span>)
-                      and Portal Passcode, enter them on the right to link your official student ID.
+                      Sign in with Google. If issued a Roll ID (e.g.,{' '}
+                      <span className="font-mono text-white">TF-2026-1042</span>) and Passcode,
+                      enter them on the right to link your student profile.
                     </p>
                   </div>
 
-                  <div className="pt-4 border-t border-slate-800">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-white mb-1.5">
+                  <div className="pt-3.5 border-t border-slate-800">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-white mb-1">
+                      <i className="bi bi-easel2-fill text-emerald-400" aria-hidden="true" />
+                      <span>Teacher Dashboard Credentials</span>
+                    </div>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      Teachers invited by the Admin enter their Teacher Code (e.g.,{' '}
+                      <span className="font-mono text-white">TCH-2026-AB12CD</span>) with their
+                      invited Google email. Primary Admins also have instant Teacher Dashboard
+                      access.
+                    </p>
+                  </div>
+
+                  <div className="pt-3.5 border-t border-slate-800">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-white mb-1">
                       <i className="bi bi-shield-lock-fill text-amber-400" aria-hidden="true" />
                       <span>Admin Portal Credentials</span>
                     </div>
                     <p className="text-xs text-slate-300 leading-relaxed mb-2">
                       Pre-authorized primary Institute Administrator account:
                     </p>
-                    <p className="font-mono text-xs text-blue-200 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2.5 break-all flex items-center gap-2">
+                    <p className="font-mono text-xs text-blue-200 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 break-all flex items-center gap-2">
                       <i className="bi bi-envelope-check text-blue-400 shrink-0" aria-hidden="true" />
                       <span>{BOOTSTRAPPED_ADMIN_EMAIL}</span>
-                    </p>
-                    <p className="text-xs text-slate-400 mt-2">
-                      Additional staff administrators can be authorized inside the Admin Portal.
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div className="pt-6 mt-8 border-t border-slate-800 text-xs text-slate-400 flex items-center gap-2">
+              <div className="pt-5 mt-6 border-t border-slate-800 text-xs text-slate-400 flex items-center gap-2">
                 <i className="bi bi-lock-fill text-slate-500" aria-hidden="true" />
                 <span>Role-based Firestore security rules &amp; verified identity sessions.</span>
               </div>
@@ -264,21 +323,37 @@ export function PortalLoginView({
 
             {/* Right Panel: Sign-In Form */}
             <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-8">
-              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-lg mb-8">
+              <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-lg mb-8">
                 <button
                   type="button"
                   onClick={() => {
                     setTarget('student');
                     setErrorMsg(null);
                   }}
-                  className={`inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-2.5 text-xs sm:text-sm font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     target === 'student'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   <i className="bi bi-person-badge" aria-hidden="true" />
-                  <span>Student Portal</span>
+                  <span>Student</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTarget('teacher');
+                    setAuthMode('signin');
+                    setErrorMsg(null);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-2.5 text-xs sm:text-sm font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    target === 'teacher'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <i className="bi bi-easel2" aria-hidden="true" />
+                  <span>Teacher</span>
                 </button>
                 <button
                   type="button"
@@ -287,14 +362,14 @@ export function PortalLoginView({
                     setAuthMode('signin');
                     setErrorMsg(null);
                   }}
-                  className={`inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-2.5 text-xs sm:text-sm font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     target === 'admin'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   <i className="bi bi-shield-lock" aria-hidden="true" />
-                  <span>Admin Portal</span>
+                  <span>Admin</span>
                 </button>
               </div>
 
@@ -310,39 +385,96 @@ export function PortalLoginView({
                     </p>
                     <p className="text-sm font-mono text-slate-600">{user.email}</p>
                     <p className="text-xs text-slate-500 mt-2">
-                      Role:{' '}
+                      Access Level:{' '}
                       {isAdmin
-                        ? 'Authorized Administrator & Student Preview'
-                        : 'Verified TutionFirst Student'}
+                        ? 'Authorized Administrator, Teacher & Student Portals'
+                        : isTeacher
+                          ? 'Authorized A/L & O/L Teacher & Student Portals'
+                          : 'Verified TutionFirst Student'}
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <button
                       type="button"
                       onClick={onEnterStudentPortal}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors cursor-pointer"
+                      className="inline-flex items-center justify-center gap-2 px-3.5 py-3 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors cursor-pointer"
                     >
                       <i className="bi bi-person-badge-fill" aria-hidden="true" />
-                      <span>Enter Student Portal</span>
+                      <span>Student Portal</span>
                     </button>
+
+                    {isTeacher || isAdmin ? (
+                      <button
+                        type="button"
+                        onClick={onEnterTeacherPortal}
+                        className="inline-flex items-center justify-center gap-2 px-3.5 py-3 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800 transition-colors cursor-pointer"
+                      >
+                        <i className="bi bi-easel2-fill" aria-hidden="true" />
+                        <span>Teacher Dashboard</span>
+                      </button>
+                    ) : (
+                      <div className="px-3 py-3 text-xs text-slate-500 bg-slate-100 rounded-lg flex items-center justify-center text-center gap-1.5">
+                        <i className="bi bi-lock" aria-hidden="true" />
+                        <span>Teacher code needed</span>
+                      </div>
+                    )}
 
                     {isAdmin ? (
                       <button
                         type="button"
                         onClick={onEnterAdminPortal}
-                        className="inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center gap-2 px-3.5 py-3 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
                       >
                         <i className="bi bi-shield-lock-fill" aria-hidden="true" />
-                        <span>Enter Admin Portal</span>
+                        <span>Admin Portal</span>
                       </button>
                     ) : (
-                      <div className="px-4 py-3 text-xs text-slate-500 bg-slate-100 rounded-lg flex items-center justify-center text-center gap-1.5">
+                      <div className="px-3 py-3 text-xs text-slate-500 bg-slate-100 rounded-lg flex items-center justify-center text-center gap-1.5">
                         <i className="bi bi-lock" aria-hidden="true" />
-                        <span>Admin Portal restricted to staff</span>
+                        <span>Admin staff only</span>
                       </div>
                     )}
                   </div>
+
+                  {!isTeacher && !isAdmin && (
+                    <form
+                      onSubmit={handleActivateTeacherWhileSignedIn}
+                      className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-3"
+                    >
+                      <p className="text-xs font-semibold text-emerald-900 flex items-center gap-1.5">
+                        <i className="bi bi-easel2-fill text-emerald-700" aria-hidden="true" />
+                        <span>Have a Teacher Invite Code from the Admin?</span>
+                      </p>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={teacherInviteCode}
+                          onChange={(e) => setTeacherInviteCode(e.target.value.toUpperCase())}
+                          placeholder="TCH-2026-AB12CD"
+                          className="flex-1 px-3 py-2 text-xs font-mono bg-white border border-emerald-200 rounded-lg text-slate-900 focus:outline-none focus:border-emerald-700"
+                        />
+                        <button
+                          type="submit"
+                          disabled={loading}
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 rounded-lg whitespace-nowrap cursor-pointer"
+                        >
+                          <i className="bi bi-check2-circle" aria-hidden="true" />
+                          <span>{loading ? 'Verifying...' : 'Activate Teacher Access'}</span>
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {errorMsg && (
+                    <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800 flex items-start gap-2.5 leading-relaxed">
+                      <i
+                        className="bi bi-exclamation-circle-fill text-red-700 text-sm shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <span>{errorMsg}</span>
+                    </div>
+                  )}
 
                   <button
                     type="button"
@@ -356,12 +488,18 @@ export function PortalLoginView({
               ) : (
                 <div>
                   <h3 className="font-display text-xl font-bold text-slate-900 mb-1">
-                    {target === 'admin' ? 'Administrator Sign In' : 'Student Portal Sign In'}
+                    {target === 'admin'
+                      ? 'Administrator Sign In'
+                      : target === 'teacher'
+                        ? 'Teacher Dashboard Sign In'
+                        : 'Student Portal Sign In'}
                   </h3>
                   <p className="text-sm text-slate-600 mb-6">
                     {target === 'admin'
                       ? 'Sign in with your authorized institute administrator account.'
-                      : 'Sign in with Google for instant verified access to courses, timetable, and online fee checkout.'}
+                      : target === 'teacher'
+                        ? 'Sign in with your authorized Teacher email to update courses, schedule Zoom/Teams classes, and upload Tutes & videos to the Guest Page.'
+                        : 'Sign in with Google for instant verified access to courses, timetable, and online fee checkout.'}
                   </p>
 
                   {target === 'student' && (
@@ -401,11 +539,34 @@ export function PortalLoginView({
                     </div>
                   )}
 
+                  {target === 'teacher' && (
+                    <div className="mb-5 p-4 bg-emerald-50/70 border border-emerald-200 rounded-lg">
+                      <label
+                        htmlFor="teacher-invite-code"
+                        className="block text-xs font-semibold text-emerald-900 mb-1"
+                      >
+                        Teacher Invite Code (Required for first-time invited teachers)
+                      </label>
+                      <input
+                        id="teacher-invite-code"
+                        type="text"
+                        value={teacherInviteCode}
+                        onChange={(e) => setTeacherInviteCode(e.target.value.toUpperCase())}
+                        placeholder="TCH-2026-AB12CD (leave blank if already registered or Admin)"
+                        className="w-full px-3 py-2 text-sm font-mono bg-white border border-emerald-200 rounded-md text-slate-900 focus:outline-none focus:border-emerald-700"
+                      />
+                    </div>
+                  )}
+
                   <button
                     type="button"
                     disabled={loading}
                     onClick={handleGoogleClick}
-                    className="w-full py-3 px-4 bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors flex items-center justify-center gap-2.5 cursor-pointer"
+                    className={`w-full py-3 px-4 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors flex items-center justify-center gap-2.5 cursor-pointer ${
+                      target === 'teacher'
+                        ? 'bg-emerald-700 hover:bg-emerald-800'
+                        : 'bg-blue-700 hover:bg-blue-800'
+                    }`}
                   >
                     <i className="bi bi-google text-sm" aria-hidden="true" />
                     <span>
@@ -413,7 +574,9 @@ export function PortalLoginView({
                         ? 'Authenticating...'
                         : target === 'admin'
                           ? 'Continue with Google (Admin Access)'
-                          : 'Continue with Google (Student Access)'}
+                          : target === 'teacher'
+                            ? 'Continue with Google (Teacher Dashboard)'
+                            : 'Continue with Google (Student Access)'}
                     </span>
                   </button>
 
@@ -429,7 +592,11 @@ export function PortalLoginView({
                         htmlFor="login-email"
                         className="block text-xs font-medium text-slate-700 mb-1"
                       >
-                        {target === 'admin' ? 'Administrator Email' : 'Student Email'}
+                        {target === 'admin'
+                          ? 'Administrator Email'
+                          : target === 'teacher'
+                            ? 'Teacher Email'
+                            : 'Student Email'}
                       </label>
                       <input
                         id="login-email"
@@ -438,7 +605,11 @@ export function PortalLoginView({
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder={
-                          target === 'admin' ? BOOTSTRAPPED_ADMIN_EMAIL : 'student@tutionfirst.edu'
+                          target === 'admin'
+                            ? BOOTSTRAPPED_ADMIN_EMAIL
+                            : target === 'teacher'
+                              ? 'teacher@tutionfirst.lk'
+                              : 'student@tutionfirst.lk'
                         }
                         className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-blue-700"
                       />
@@ -498,8 +669,15 @@ export function PortalLoginView({
                         </button>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-                          <i className="bi bi-shield-lock" aria-hidden="true" />
-                          <span>Authorized institute staff only</span>
+                          <i
+                            className={`bi ${target === 'teacher' ? 'bi-easel2' : 'bi-shield-lock'}`}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {target === 'teacher'
+                              ? 'Authorized A/L & O/L teachers only'
+                              : 'Authorized institute staff only'}
+                          </span>
                         </span>
                       )}
 
