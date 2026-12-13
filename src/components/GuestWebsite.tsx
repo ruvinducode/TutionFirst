@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
-  CAMPUS_HIGHLIGHTS,
   DEFAULT_ANNOUNCEMENTS,
   DEFAULT_CATALOG_COURSES,
   FACULTY_PROFILES,
@@ -104,7 +103,6 @@ export function GuestWebsite({
     { id: 'timetable', label: 'Timetable', icon: 'bi-calendar3-week', href: '#timetable' },
     { id: 'results', label: 'Results', icon: 'bi-trophy', href: '#results' },
     { id: 'faculty', label: 'Teachers', icon: 'bi-person-workspace', href: '#faculty' },
-    { id: 'campus', label: 'Campus', icon: 'bi-buildings', href: '#campus' },
     { id: 'admissions', label: 'Admissions', icon: 'bi-envelope-paper', href: '#admissions' },
   ];
 
@@ -879,9 +877,9 @@ export function GuestWebsite({
             </div>
           </section>
 
-          {/* 04. Teaching Panel & 05. Campus Facilities */}
+          {/* 04. Teaching Panel */}
           <section id="faculty" className="bg-white border-t border-slate-200">
-            <div className="max-w-6xl mx-auto px-6 py-16 space-y-16">
+            <div className="max-w-6xl mx-auto px-6 py-16">
               <div>
                 <div className="max-w-2xl mb-10">
                   <p className="text-xs font-semibold text-blue-700 mb-2 flex items-center gap-1.5">
@@ -922,40 +920,10 @@ export function GuestWebsite({
                   ))}
                 </div>
               </div>
-
-              {/* Campus Facilities */}
-              <div id="campus" className="pt-8 border-t border-slate-200">
-                <div className="max-w-2xl mb-8">
-                  <p className="text-xs font-semibold text-blue-700 mb-2 flex items-center gap-1.5">
-                    <i className="bi bi-buildings-fill" aria-hidden="true" />
-                    <span>05. Campus &amp; Digital Infrastructure</span>
-                  </p>
-                  <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 text-balance">
-                    Purpose-built learning spaces paired with unified online portals
-                  </h2>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                  {CAMPUS_HIGHLIGHTS.map((item) => (
-                    <div
-                      key={item.title}
-                      className="bg-white border border-slate-200 rounded-xl p-5"
-                    >
-                      <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center mb-4">
-                        <i className={`bi ${item.icon} text-lg`} aria-hidden="true" />
-                      </div>
-                      <h3 className="font-display text-sm font-bold text-slate-900 mb-1.5">
-                        {item.title}
-                      </h3>
-                      <p className="text-xs text-slate-600 leading-relaxed">{item.detail}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
             </div>
           </section>
 
-          {/* 06. Admissions Inquiry & Portal Access Directory */}
+          {/* 05. Admissions Inquiry & Portal Access Directory */}
           <section id="admissions" className="bg-[#0B162C] text-white border-t border-slate-800">
             <div className="max-w-6xl mx-auto px-6 py-16">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
@@ -963,7 +931,7 @@ export function GuestWebsite({
                 <div className="lg:col-span-7">
                   <p className="text-xs font-semibold text-amber-300 mb-2 flex items-center gap-1.5">
                     <i className="bi bi-envelope-paper-fill" aria-hidden="true" />
-                    <span>06. Admissions &amp; Counseling Desk</span>
+                    <span>05. Admissions &amp; Counseling Desk</span>
                   </p>
                   <h2 className="font-display text-3xl font-bold tracking-tight text-white text-balance mb-3">
                     Request a placement assessment or course consultation
