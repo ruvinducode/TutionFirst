@@ -5,6 +5,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { auth, BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
+import { LanguageSwitcher } from '../lib/i18n';
 import type { PortalLoginTarget } from '../types/institute';
 import { LeftSidebar, type SidebarActionItem, type SidebarNavItem } from './LeftSidebar';
 
@@ -245,14 +246,17 @@ export function PortalLoginView({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onBackToGuest}
-            className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <i className="bi bi-arrow-left" aria-hidden="true" />
-            <span>Back to Guest Website</span>
-          </button>
+          <div className="flex items-center gap-3 shrink-0">
+            <LanguageSwitcher variant="light" />
+            <button
+              type="button"
+              onClick={onBackToGuest}
+              className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <i className="bi bi-arrow-left" aria-hidden="true" />
+              <span className="hidden sm:inline">Back to Guest Website</span>
+            </button>
+          </div>
         </header>
 
         <main className="flex-1 flex items-center justify-center p-6 lg:p-10">

@@ -16,6 +16,7 @@ import {
   SUBJECT_OUTCOMES_DATA,
   WEEKLY_TIMETABLE_SLOTS,
 } from '../data/catalogDefaults';
+import { LanguageSwitcher } from '../lib/i18n';
 import { submitAdmissionInquiry } from '../lib/instituteService';
 import type {
   Announcement,
@@ -308,8 +309,9 @@ export function GuestWebsite({
             })}
           </nav>
 
-          {/* Right Portal Actions + Mobile Menu Button */}
+          {/* Right Portal Actions + Language Switcher + Mobile Menu Button */}
           <div className="flex items-center gap-2 shrink-0">
+            <LanguageSwitcher variant="light" />
             <button
               type="button"
               onClick={() => (isTeacher ? onOpenTeacherPortal() : onOpenLogin('teacher'))}

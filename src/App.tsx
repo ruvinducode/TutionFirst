@@ -7,6 +7,7 @@ import { PortalLoginView } from './components/PortalLoginView';
 import { StudentPortal } from './components/StudentPortal';
 import { TeacherPortal } from './components/TeacherPortal';
 import { auth, BOOTSTRAPPED_ADMIN_EMAIL, googleProvider } from './lib/firebase';
+import { LanguageProvider } from './lib/i18n';
 import {
   checkIsActiveTeacherUser,
   checkIsAdminUser,
@@ -342,7 +343,9 @@ function TutionFirstApp() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <TutionFirstApp />
+      <LanguageProvider>
+        <TutionFirstApp />
+      </LanguageProvider>
     </ErrorBoundary>
   );
 }

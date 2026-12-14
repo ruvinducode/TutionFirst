@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { LanguageSwitcher } from '../lib/i18n';
 
 export interface SidebarNavItem {
   id: string;
@@ -222,8 +223,24 @@ export function LeftSidebar({
           </nav>
         </div>
 
-        {/* Bottom Portal Switcher + User Identity */}
-        <div className={`p-3 border-t ${dividerBorder} space-y-2`}>
+        {/* Bottom Portal Switcher + Language + User Identity */}
+        <div className={`p-3 border-t ${dividerBorder} space-y-2.5`}>
+          {isCompact ? (
+            <LanguageSwitcher variant="compact" />
+          ) : (
+            <div className="px-1 flex items-center justify-between gap-2">
+              <span
+                className={`text-[11px] font-semibold flex items-center gap-1.5 ${
+                  isDark ? 'text-slate-400' : 'text-slate-500'
+                }`}
+              >
+                <i className="bi bi-translate text-blue-400" aria-hidden="true" />
+                <span>Language</span>
+              </span>
+              <LanguageSwitcher variant={isDark ? 'dark' : 'light'} />
+            </div>
+          )}
+
           {userCard && !isCompact && (
             <div
               className={`px-3 py-2.5 rounded-lg border ${
